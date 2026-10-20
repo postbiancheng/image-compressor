@@ -14,7 +14,7 @@ npm run core:build
 npm run core:bench
 ```
 
-`npm run core:build` 把浏览器包写到 `public/qingya-core/`。Node 基准包在 `rust-core/pkg-node/`，由 `scripts/bench-analyzer.mjs` 使用。
+`npm run core:build` 把浏览器包写到 `public/qingya-core/`。`npm install` 启用的 pre-commit 钩子会在暂存区包含 Rust 输入时重编并要求把 `public/qingya-core/` 一并暂存。Node 基准包在 `rust-core/pkg-node/`，由 `scripts/bench-analyzer.mjs` 使用。
 
 当前浏览器包体积：`qingya_core_bg.wasm` 约 43 KB（未再跑 wasm-opt）。
 

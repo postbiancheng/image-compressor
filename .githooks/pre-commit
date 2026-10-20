@@ -1,0 +1,135 @@
+#!/bin/sh
+# Rebuild public/qingya-core when staged Rust inputs change, and refuse the
+# commit if those generated files are not staged too.
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+files=$(git diff --cached --name-only)
+touched=0
+old_ifs=$IFS
+IFS='
+'
+set -f
+for file in $files; do
+  case $file in
+    rust-core/*|rust-toolchain.toml|Cargo.toml|Cargo.lock|*/Cargo.toml|*/Cargo.lock)
+      touched=1
+      break
+      ;;
+  esac
+done
+set +f
+IFS=$old_ifs
+
+if [ "$touched" -eq 0 ]; then
+  exit 0
+fi
+
+if [ "${QINGYA_SKIP_WASM_CHECK:-}" = "1" ]; then
+  echo "qingya: 已跳过 WASM 检查（QINGYA_SKIP_WASM_CHECK=1）。" >&2
+  exit 0
+fi
+
+install_help() {
+  cat >&2 <<'EOF'
+
+需要这套固定工具链才能重编 public/qingya-core/：
+  Rust 1.83.0（见 rust-toolchain.toml）
+  wasm32-unknown-unknown
+  wasm-bindgen-cli 0.2.129
+
+安装示例：
+  rustup toolchain install 1.83.0
+  rustup target add wasm32-unknown-unknown --toolchain 1.83.0
+  cargo install wasm-bindgen-cli --version 0.2.129 --locked
+
+确认 `rustc --version` 包含 1.83.0，且 `wasm-bindgen --version` 包含 0.2.129
+（二进制需要在 PATH 里，例如 $HOME/.cargo/bin 或 $HOME/.local/bin）。
+发布包也可以从 https://github.com/rustwasm/wasm-bindgen/releases/tag/0.2.129 安装。
+
+装好后执行：
+  npm run core:build
+  git add public/qingya-core
+
+跳过这次检查：
+  git commit --no-verify
+  或
+  QINGYA_SKIP_WASM_CHECK=1 git commit
+EOF
+}
+
+if ! command -v rustup >/dev/null 2>&1 && ! command -v rustc >/dev/null 2>&1; then
+  echo "提交被拒绝：未找到 Rust 1.83.0。" >&2
+  install_help
+  exit 1
+fi
+
+if command -v rustup >/dev/null 2>&1; then
+  if ! rustup toolchain list | grep -Eq '^1\.83\.0([^0-9]|$)'; then
+    echo "提交被拒绝：未安装 Rust 工具链 1.83.0。" >&2
+    install_help
+    exit 1
+  fi
+  if ! rustup target list --installed --toolchain 1.83.0 | grep -qx 'wasm32-unknown-unknown'; then
+    echo "提交被拒绝：Rust 1.83.0 未安装目标 wasm32-unknown-unknown。" >&2
+    install_help
+    exit 1
+  fi
+else
+  rustc_ver=$(rustc --version 2>/dev/null || true)
+  case $rustc_ver in
+    *' 1.83.0 '*) ;;
+    *)
+      echo "提交被拒绝：当前 rustc 是「${rustc_ver:-未安装}」，需要 1.83.0。" >&2
+      install_help
+      exit 1
+      ;;
+  esac
+  sysroot=$(rustc --print sysroot 2>/dev/null || true)
+  if [ -z "$sysroot" ] || [ ! -d "$sysroot/lib/rustlib/wasm32-unknown-unknown" ]; then
+    echo "提交被拒绝：未安装目标 wasm32-unknown-unknown。" >&2
+    install_help
+    exit 1
+  fi
+fi
+
+if ! command -v wasm-bindgen >/dev/null 2>&1; then
+  echo "提交被拒绝：未找到 wasm-bindgen-cli 0.2.129。" >&2
+  install_help
+  exit 1
+fi
+
+bindgen_ver=$(wasm-bindgen --version 2>&1 || true)
+case $bindgen_ver in
+  *0.2.129*) ;;
+  *)
+    echo "提交被拒绝：当前 wasm-bindgen 是「${bindgen_ver:-未安装}」，需要 0.2.129。" >&2
+    install_help
+    exit 1
+    ;;
+esac
+
+echo "qingya: 暂存区改了 Rust 输入，正在运行 npm run core:build ..."
+if ! npm run core:build; then
+  echo "提交被拒绝：npm run core:build 失败。" >&2
+  echo "跳过这次检查：git commit --no-verify 或 QINGYA_SKIP_WASM_CHECK=1 git commit" >&2
+  exit 1
+fi
+
+diff_status=0
+git diff --exit-code -- public/qingya-core >/dev/null || diff_status=$?
+untracked=$(git ls-files --others --exclude-standard -- public/qingya-core)
+if [ "$diff_status" -ne 0 ] || [ -n "$untracked" ]; then
+  echo "提交被拒绝：重编后的 public/qingya-core/ 与暂存内容不一致。" >&2
+  echo "请把重编结果加入暂存区后重新提交：" >&2
+  echo "  git add public/qingya-core" >&2
+  git diff --stat -- public/qingya-core >&2 || true
+  if [ -n "$untracked" ]; then
+    echo "未跟踪文件：" >&2
+    printf '%s\n' "$untracked" >&2
+  fi
+  echo "跳过这次检查：git commit --no-verify 或 QINGYA_SKIP_WASM_CHECK=1 git commit" >&2
+  exit 1
+fi
