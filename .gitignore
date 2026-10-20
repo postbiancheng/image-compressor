@@ -11,3 +11,6 @@ public/samples/
 轻压-双击离线版.html
 .vite/
 *.local
+test-results/
+playwright-report/
+blob-report/

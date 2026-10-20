@@ -60,14 +60,17 @@ npm run core:build
 
 ## CI
 
-这个仓库目前没有接上会执行工作流的 CI 服务。`.github/workflows/ci.yml` 仍然留着：Origin 没有自己的工作流格式，Depot 和 Buildkite 会跑仓库里的 GitHub Actions。接上之后它会跑 `npm run core:test`、`node --test tests/*.test.mjs`、`npm run build`，并核对 `public/qingya-core/`。在那之前，本地 pre-commit 钩子负责拦住过期的 WASM。
+这个仓库目前没有接上会执行工作流的 CI 服务。`.github/workflows/ci.yml` 仍然留着：Origin 没有自己的工作流格式，Depot 和 Buildkite 会跑仓库里的 GitHub Actions。接上之后它会跑 `npm run core:test`、`node --test tests/*.test.mjs`、`npm run build`、`npm run test:e2e`，并核对 `public/qingya-core/`。在那之前，本地 pre-commit 钩子负责拦住过期的 WASM。
 
 ## 测试
 
 ```bash
 node --test tests/*.test.mjs
 npm run core:test
+npm run test:e2e
 ```
+
+`npm run test:e2e` 先执行 `npm run build`，再用 Playwright 以 Chromium headless 打开 `vite preview` 的生产构建。样图在 `tests/e2e/fixtures/`，用 `npm run fixtures:e2e` 确定性重新生成。没有附带 HEIC：没有找到体积很小、可以合法再分发的样张，所以这组测试不覆盖 HEIC 解码。
 
 ## 验收文档
 

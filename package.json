@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test:e2e": "npm run build && playwright test",
+    "fixtures:e2e": "node scripts/generate-e2e-fixtures.mjs",
     "core:test": "cargo test --manifest-path rust-core/Cargo.toml",
     "core:build": "node scripts/core-build.mjs",
     "core:bench": "node scripts/bench-analyzer.mjs",
@@ -32,6 +34,7 @@
     "vue": "^3.5.42"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.1",
     "vite": "^8.2.2"
   },
   "overrides": {

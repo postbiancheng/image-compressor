@@ -13,7 +13,8 @@ function browserDownloadEnv() {
     createObjectURL: (blob) => URL.createObjectURL(blob),
     revokeObjectURL: (url) => URL.revokeObjectURL(url),
     createElement: (tag) => document.createElement(tag),
-    setTimeout,
+    // Called as a method. A bare setTimeout loses its window receiver and throws.
+    setTimeout: (fn, delay) => setTimeout(fn, delay),
   }
 }
 
