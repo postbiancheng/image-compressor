@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { collectDroppedFiles, fileKey, filesToAdd, isHeic, isSupported, isSvg, readEntryFiles, readHandleFiles } from '../src/file-intake.mjs'
+import { collectDroppedFiles, fileKey, filesToAdd, isGif, isHeic, isSupported, isSvg, readEntryFiles, readHandleFiles } from '../src/file-intake.mjs'
 
 const file = (name, size = 10, type = '', lastModified = 1) => ({ name, size, type, lastModified })
 
@@ -11,6 +11,9 @@ test('support checks use the extension or the image mime type', () => {
   assert.equal(isHeic(file('a.HEIF')), true)
   assert.equal(isHeic(file('a.bin', 10, 'image/heic')), true)
   assert.equal(isHeic(file('a.jpg', 10, 'image/jpeg')), false)
+  assert.equal(isGif(file('a.GIF')), true)
+  assert.equal(isGif(file('a.bin', 10, 'image/gif')), true)
+  assert.equal(isGif(file('a.jpg')), false)
   assert.equal(isSvg(file('a.svg')), true)
   assert.equal(isSvg(file('a.bin', 10, 'image/svg+xml')), true)
 })

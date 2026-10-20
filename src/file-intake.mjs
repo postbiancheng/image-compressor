@@ -13,6 +13,10 @@ export function isHeic(file) {
   return ['heic', 'heif'].includes(extensionOf(file)) || /^image\/hei[cf]$/i.test(file.type)
 }
 
+export function isGif(file) {
+  return extensionOf(file) === 'gif' || file.type === 'image/gif'
+}
+
 export function isSvg(file) {
   return extensionOf(file) === 'svg' || file.type === 'image/svg+xml'
 }

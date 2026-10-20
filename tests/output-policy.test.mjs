@@ -12,6 +12,7 @@ test('HEIC and GIF keep the encoded JPEG when the re-encode is larger', () => {
   assert.equal(containerFormat(heic), 'heic')
   assert.equal(outputForOriginalFile(heic), 'jpg')
   assert.equal(nameFor(heic, 'jpg'), 'photo.jpg')
+  assert.equal(nameFor(gif, 'gif'), 'anim.gif')
   assert.equal(keepOriginalIfNotSmaller(heic, encoded, { unchanged: true, targetOutput: 'jpg' }), encoded)
   assert.equal(keepOriginalIfNotSmaller(gif, encoded, { unchanged: true, targetOutput: 'jpg' }), encoded)
 })

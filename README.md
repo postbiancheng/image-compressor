@@ -70,7 +70,9 @@ npm run core:test
 npm run test:e2e
 ```
 
-`npm run test:e2e` 先执行 `npm run build`，再用 Playwright 以 Chromium headless 打开 `vite preview` 的生产构建。样图在 `tests/e2e/fixtures/`，用 `npm run fixtures:e2e` 确定性重新生成。没有附带 HEIC：没有找到体积很小、可以合法再分发的样张，所以这组测试不覆盖 HEIC 解码。标准模式样图的输出字节和 `tests/e2e/standard-sha256.json` 比对。
+`npm run test:e2e` 先执行 `npm run build`，再用 Playwright 以 Chromium headless 打开 `vite preview` 的生产构建。样图在 `tests/e2e/fixtures/`，用 `npm run fixtures:e2e` 确定性重新生成。标准模式样图的输出字节和 `tests/e2e/standard-sha256.json` 比对。
+
+单帧 GIF 仍按第一帧输出 JPG。多帧样图 `motion.gif` 会提示「动图只保留了第一帧」，并可以改留原 GIF；输出不是动画 WebP。仓库里的 WebP 编码器只有静图接口，没有再加一套动画编码器。没有附带可解码的 HEIC 样张。端到端测试用一份非法的 `.heic` 检查失败提示：浏览器解不了时，说明请改用 Safari，或先在相册里导出 JPG。Safari 若能自己解码，会直接用浏览器的位图，不再走页面里的 HEIC 解码器。
 
 PNG 的调色板量化（ImageQuant）、无损优化（OxiPNG），以及 qingya-core 的分析、对比和编码策略，在 Worker 里执行。压缩过程中每一行有「取消」，底部有「全部取消」。单次编码或分析超时会终止对应 Worker，并在该行显示错误；下一次调用会再启动一个 Worker。
 

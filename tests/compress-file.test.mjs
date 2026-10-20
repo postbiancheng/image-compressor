@@ -98,6 +98,7 @@ function harness(overrides = {}) {
     sizeMode: state.sizeMode,
     resizeOptions: { sizeMode: state.sizeMode, maxEdge: 1920, cropRatioW: 16, cropRatioH: 9, cropWidth: 1920, cropHeight: 1080 },
     quality: state.quality,
+    keepGifOriginal: overrides.keepGifOriginal,
     pngColors: state.pngColors,
     pngDither: state.pngDither,
     pngEncoder: state.pngEncoder,
@@ -292,6 +293,18 @@ test('SVG optimization returns the smaller blob and refuses other inputs', async
     harness({ state: { target: 'svg' } }).run(fileOf('big.svg', MAX_SVG_BYTES + 1, 'image/svg+xml')),
     /已跳过优化/,
   )
+})
+
+test('keeping an animated GIF returns the original container and does not encode', async () => {
+  const source = fileOf('motion.gif', 20, 'image/gif')
+  source.slice = () => new Blob(['GIF89a-kept'], { type: 'image/gif' })
+  const env = harness({ keepGifOriginal: () => true })
+  const output = await env.run(source)
+  assert.equal(output.type, 'image/gif')
+  assert.equal(output.qingyaNotice, '已保留原 GIF 动图')
+  assert.equal(await output.text(), 'GIF89a-kept')
+  assert.equal(env.ctx.draws, 0)
+  assert.equal(env.wasmCalls.length, 0)
 })
 
 test('advice is copied onto the bytes that are returned', async () => {

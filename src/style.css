@@ -1676,3 +1676,5 @@
 
 .file-meta .notice { color: #e6a23c; }
 .file-meta .cancelled { color: #909399; }
+.file-meta .keep-gif { display: block; margin-top: 4px; padding: 0; border: 0; background: none; color: #409eff; font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
+.file-meta .keep-gif:disabled { color: #a0cfff; cursor: default; }

@@ -175,6 +175,55 @@ function gif(width, height, indices, palette) {
   return Buffer.concat([Buffer.from('GIF89a'), screen, colors, descriptor, ...blocks])
 }
 
+function gifSubBlocks(lzw) {
+  const blocks = []
+  for (let offset = 0; offset < lzw.length; offset += 255) {
+    const slice = lzw.subarray(offset, offset + 255)
+    blocks.push(Buffer.from([slice.length]), slice)
+  }
+  blocks.push(Buffer.from([0]))
+  return Buffer.concat(blocks)
+}
+
+function gifFrame(width, height, indices, colorBits, delayCs) {
+  const control = Buffer.from([0x21, 0xf9, 0x04, 0x08, delayCs & 255, (delayCs >> 8) & 255, 0x00, 0x00])
+  const descriptor = Buffer.alloc(10)
+  descriptor[0] = 0x2c
+  descriptor.writeUInt16LE(width, 5)
+  descriptor.writeUInt16LE(height, 7)
+  const lzw = gifLzw(colorBits, indices)
+  return Buffer.concat([control, descriptor, Buffer.from([colorBits]), gifSubBlocks(lzw)])
+}
+
+/** Two-frame GIF. The single-frame helper above stays untouched so anim.gif bytes do not move. */
+function animatedGif(width, height, frames, palette) {
+  const colorBits = Math.max(2, Math.ceil(Math.log2(palette.length)))
+  const tableSize = 1 << colorBits
+  const screen = Buffer.alloc(7)
+  screen.writeUInt16LE(width, 0)
+  screen.writeUInt16LE(height, 2)
+  screen[4] = 0x80 | ((colorBits - 1) << 4) | (colorBits - 1)
+  const colors = Buffer.alloc(tableSize * 3)
+  palette.forEach(([r, g, b], index) => {
+    colors[index * 3] = r
+    colors[index * 3 + 1] = g
+    colors[index * 3 + 2] = b
+  })
+  const loop = Buffer.concat([
+    Buffer.from([0x21, 0xff, 0x0b]),
+    Buffer.from('NETSCAPE2.0'),
+    Buffer.from([0x03, 0x01, 0x00, 0x00, 0x00]),
+  ])
+  return Buffer.concat([
+    Buffer.from('GIF89a'),
+    screen,
+    colors,
+    loop,
+    ...frames.map((frame, index) => gifFrame(width, height, frame, colorBits, index === 0 ? 10 : 20)),
+    Buffer.from([0x3b]),
+  ])
+}
+
 const svg = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!-- e2e fixture: verbose on purpose so SVGO has redundant markup to remove -->
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64px" height="48px" viewBox="0 0 64 48" version="1.1" id="e2e-icon">
@@ -229,6 +278,12 @@ async function main() {
     for (let x = 0; x < 32; x += 1) indices.push((Math.floor(x / 8) + Math.floor(y / 8)) % 4)
   }
   files.set('anim.gif', gif(32, 24, indices, palette))
+  const motion = []
+  for (let y = 0; y < 8; y += 1) {
+    for (let x = 0; x < 8; x += 1) motion.push((x + y) % 2)
+  }
+  const motionNext = motion.map((index) => index ^ 1)
+  files.set('motion.gif', animatedGif(8, 8, [motion, motionNext], [[255, 255, 255], [20, 20, 20], [220, 40, 40], [40, 90, 200]]))
   files.set('icon.svg', Buffer.from(svg))
 
   const jpeg = await loadCodec('mozjpeg/mozjpeg_enc.js', 'mozjpeg/mozjpeg_enc.wasm')

@@ -27,7 +27,7 @@ export function outputForOriginalFile(file) {
 }
 
 export function extensionFor(output) {
-  if (output === 'webp' || output === 'png' || output === 'avif' || output === 'svg') return output
+  if (output === 'webp' || output === 'png' || output === 'avif' || output === 'svg' || output === 'gif') return output
   return 'jpg'
 }
 

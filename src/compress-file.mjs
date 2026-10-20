@@ -11,6 +11,7 @@ import {
   qualityScale,
 } from './encode-decisions.mjs'
 import { isSvg } from './file-intake.mjs'
+import { GIF_KEPT_NOTICE } from './gif-frames.mjs'
 import { searchJpegCandidates } from './jpeg-smart.mjs'
 import { keepOriginalIfNotSmaller, outputForOriginalFile } from './output-policy.mjs'
 import { searchPngCandidates } from './png-smart.mjs'
@@ -41,6 +42,14 @@ export async function compressFile(file, report, readSettings, io) {
     const optimized = io.optimizeSvg(source, { multipass: true, path: file.name })
     const svgBlob = new Blob([optimized.data], { type: 'image/svg+xml' })
     return svgBlob.size < file.size ? svgBlob : file
+  }
+  if (readSettings().keepGifOriginal?.(file)) {
+    throwIfCancelled(io.signal)
+    report?.('保留原 GIF', 0.8)
+    await io.paintFrame()
+    const blob = typeof file.slice === 'function' ? file.slice(0, file.size, 'image/gif') : file
+    blob.qingyaNotice = GIF_KEPT_NOTICE
+    return blob
   }
   report?.('正在读取图片', 0.12)
   await io.paintFrame()

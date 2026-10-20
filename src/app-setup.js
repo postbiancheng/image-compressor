@@ -10,7 +10,8 @@ import { compressFile } from './compress-file.mjs'
 import { batchSummaryLabel, formatBytes, formatProgress, resultChangeClass, resultChangeLabel } from './display-stats.mjs'
 import { zipEntries, triggerDownload } from './download-batch.mjs'
 import { normalizeJpgBackground, resolveTargetOutput } from './format-choice.mjs'
-import { acceptedAttribute, collectDroppedFiles, fileKey, filesToAdd, isHeic } from './file-intake.mjs'
+import { acceptedAttribute, collectDroppedFiles, fileKey, filesToAdd, isGif, isHeic } from './file-intake.mjs'
+import { GIF_FIRST_FRAME_NOTICE, GIF_KEPT_NOTICE, gifDropsAnimation, inspectGif } from './gif-frames.mjs'
 import { canvasBlob, decodeEncoded, paintFrame, paletteError, readBitmap } from './image-decode.mjs'
 import { nameFor } from './output-policy.mjs'
 import { compressionWarning } from './run-validation.mjs'
@@ -113,6 +114,7 @@ export function setupApp() {
       cropHeight: cropHeight.value,
     },
     quality: quality.value,
+    keepGifOriginal: (file) => files.value.some((item) => item.file === file && item.animated && item.keepGif),
     pngColors: pngColors.value,
     pngDither: pngDither.value,
     pngEncoder: pngEncoder.value,
@@ -149,6 +151,49 @@ export function setupApp() {
         error: '',
       })
     })
+    void noteAnimatedGifs(additions)
+  }
+
+  const noteAnimatedGifs = async (added) => {
+    for (const file of added) {
+      if (!isGif(file) || typeof file.arrayBuffer !== 'function') continue
+      let info
+      try {
+        info = inspectGif(new Uint8Array(await file.arrayBuffer()))
+      } catch {
+        continue
+      }
+      if (!gifDropsAnimation(info)) continue
+      const item = files.value.find((entry) => entry.file === file)
+      if (!item) continue
+      item.animated = true
+      if (!item.keepGif) item.notice = GIF_FIRST_FRAME_NOTICE
+    }
+  }
+
+  const toggleKeepGif = (item) => {
+    if (!item?.animated || processing.value) return
+    item.keepGif = !item.keepGif
+    item.error = ''
+    if (item.keepGif) {
+      if (item.result?.url) URL.revokeObjectURL(item.result.url)
+      item.result = {
+        blob: item.file,
+        size: item.file.size,
+        url: URL.createObjectURL(item.file),
+        name: nameFor(item.file, 'gif'),
+      }
+      item.status = 'done'
+      item.stage = ''
+      item.notice = GIF_KEPT_NOTICE
+      return
+    }
+    item.notice = GIF_FIRST_FRAME_NOTICE
+    if (item.result?.blob === item.file) {
+      URL.revokeObjectURL(item.result.url)
+      item.result = null
+      item.status = 'ready'
+    }
   }
 
   const openPicker = () => filePicker.value?.click()
@@ -272,8 +317,14 @@ export function setupApp() {
             item.error = ''
           } else {
             if (item.result?.url) URL.revokeObjectURL(item.result.url)
-            item.result = { blob, size: blob.size, url: URL.createObjectURL(blob), name: nameFor(item.file, targetOutputFor(item.file)) }
-            item.notice = blob.qingyaNotice || ''
+            const keptGif = item.animated && item.keepGif
+            item.result = {
+              blob,
+              size: blob.size,
+              url: URL.createObjectURL(blob),
+              name: keptGif ? nameFor(item.file, 'gif') : nameFor(item.file, targetOutputFor(item.file)),
+            }
+            item.notice = item.animated ? (keptGif ? GIF_KEPT_NOTICE : GIF_FIRST_FRAME_NOTICE) : (blob.qingyaNotice || '')
             item.status = 'done'
             item.stage = ''
           }
@@ -315,6 +366,6 @@ export function setupApp() {
     acceptedAttribute, filePicker, files, dragging, mode, customCompression, formatMode, formatChoice, output, activeSettingsTab, jpgBackground, handleJpgBackgroundChange, sizeMode, sizeOptions, maxEdge, quality, pngColors, pngDither, pngEncoder, extreme,
     jpegProgressive, jpegOptimize, jpegTrellis, jpegTrellisLoops, webpMethod, webpSharpYuv, webpLossless,
     avifQuality, avifSpeed, cropRatioW, cropRatioH, cropWidth, cropHeight, processing, progress, progressText, completed,
-    saving, canRun, formatBytes, resultChangeLabel, resultChangeClass, batchSummaryLabel, openPicker, handlePickerChange, onDragOver, onDragLeave, onDrop, removeFile, clearFiles, cancelFile, cancelAllFiles, runCompression, downloadOne, downloadAll,
+    saving, canRun, formatBytes, resultChangeLabel, resultChangeClass, batchSummaryLabel, openPicker, handlePickerChange, onDragOver, onDragLeave, onDrop, removeFile, clearFiles, cancelFile, cancelAllFiles, toggleKeepGif, runCompression, downloadOne, downloadAll,
   }
 }
