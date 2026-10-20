@@ -6,7 +6,7 @@
 
 ## 构建
 
-需要 Rust stable，以及 `wasm32-unknown-unknown` 和与依赖匹配的 `wasm-bindgen` 0.2.129。
+需要 Rust 1.83.0（见仓库根目录的 `rust-toolchain.toml`）、`wasm32-unknown-unknown`，以及 wasm-bindgen-cli 0.2.129。`npm run core:build` 会检查 CLI 版本，并用固定路径重映射生成 `public/qingya-core/`。
 
 ```bash
 npm run core:test

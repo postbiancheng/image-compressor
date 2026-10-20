@@ -43,14 +43,18 @@ docker compose up -d --build
 
 ## Rust 核心
 
-`rust-core/` 提供分析、画质比较和压缩计划。浏览器 WASM 在 `public/qingya-core/`。
+`rust-core/` 提供分析、画质比较和压缩计划。浏览器 WASM 在 `public/qingya-core/`，并且提交在仓库里。工具链固定为 Rust 1.83.0（`rust-toolchain.toml`）和 wasm-bindgen-cli 0.2.129。
 
 ```bash
 npm run core:test
 npm run core:build
 ```
 
-需要 Rust、`wasm32-unknown-unknown`、`wasm-bindgen`。
+改了 Rust 核心后运行 `npm run core:build`，并把 `public/qingya-core/` 一起提交。CI 会用同一套工具链重编，若产物和提交内容不一致就失败。
+
+## CI
+
+Origin 本身没有单独的工作流格式。Depot 和 Buildkite 会跑仓库里的 GitHub Actions，所以检查写在 `.github/workflows/ci.yml`。它会跑 `npm run core:test`、`node --test tests/*.test.mjs`、`npm run build`，并核对 `public/qingya-core/`。
 
 ## 测试
 
