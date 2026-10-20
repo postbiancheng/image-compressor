@@ -1,0 +1,262 @@
+/**
+ * Palette search shared by the browser and the Node benchmark.
+ * Encoders are injected so this file does not load WASM or touch the UI.
+ */
+
+export function qualityAccepts(metrics) {
+  if (!metrics || metrics.mae > 2 || metrics.edgeError > 12) return false
+  if (metrics.alphaError != null && metrics.alphaError > 1) return false
+  if (metrics.alphaEdgeError > 8) return false
+  return true
+}
+
+export function preferCandidate(current, next) {
+  if (!current) return next
+  const ratio = next.size / current.size
+  if (ratio < 0.98) return next
+  if (ratio > 1.02) return current
+  if (next.metrics.edgeError + 0.25 < current.metrics.edgeError) return next
+  if (current.metrics.edgeError + 0.25 < next.metrics.edgeError) return current
+  if (next.metrics.ssim > current.metrics.ssim + 0.002) return next
+  if (current.metrics.ssim > next.metrics.ssim + 0.002) return current
+  const nextHot = next.metrics.blockHotRatio ?? 0
+  const currentHot = current.metrics.blockHotRatio ?? 0
+  if (nextHot + 0.02 < currentHot) return next
+  if (currentHot + 0.02 < nextHot) return current
+  const nextTime = next.encodeMs ?? 0
+  const currentTime = current.encodeMs ?? 0
+  if (nextTime + 5 < currentTime) return next
+  if (currentTime + 5 < nextTime) return current
+  return next.size <= current.size ? next : current
+}
+
+/**
+ * Skip a larger palette only after a small one has already passed.
+ * A 6-color pass skips larger palettes. An 8-color pass does not: dithering
+ * can make 8 colors larger than 16. A 24-color pass also does not, because a
+ * finer palette can be smaller.
+ */
+export function shouldSkipHigherColor(candidateColors, passes) {
+  const accepted = passes.filter((item) => item.accepted)
+  if (!accepted.length) return false
+  const smallest = accepted.reduce((best, item) => (item.colors < best.colors ? item : best))
+  if (candidateColors <= smallest.colors) return false
+  // Only a 6-color pass is a safe reason to skip larger palettes. An 8-color
+  // pass can still be larger than 16 when dithering dominates.
+  return smallest.colors <= 6
+}
+
+export async function searchPngPhase2(options) {
+  return runSearch({ ...options, revision: 'phase2' })
+}
+
+export async function searchPngCandidates(options) {
+  return runSearch({ ...options, revision: options.revision || 'phase21' })
+}
+
+async function runSearch({
+  pixels,
+  width,
+  height,
+  extreme = false,
+  budgetMs = 8000,
+  revision = 'phase21',
+  analyze,
+  planFor,
+  compare,
+  quantize,
+  optimise,
+}) {
+  const started = performance.now()
+  const timedOut = () => performance.now() - started > budgetMs
+  const analysis = await analyze(pixels, width, height)
+  const plan = await planFor(analysis, extreme, revision)
+  const attempts = []
+  const qualified = []
+  const quantizeCache = new Map()
+  const oxipngCache = new Map()
+  let quantizeMs = 0
+  let compareMs = 0
+  let oxipngMs = 0
+  let oxipngCount = 0
+  let quantizeCount = 0
+  let skippedHigher = 0
+  let timedOutFlag = false
+
+  async function quantizeOnce(colors) {
+    if (quantizeCache.has(colors)) return quantizeCache.get(colors)
+    const quantStart = performance.now()
+    const quantized = await quantize(pixels, width, height, colors, plan.dither)
+    quantizeMs += performance.now() - quantStart
+    quantizeCount += 1
+    quantizeCache.set(colors, quantized)
+    return quantized
+  }
+
+  async function optimiseOnce(colors, level, quantized) {
+    const key = `${colors}:${level}`
+    if (oxipngCache.has(key)) return oxipngCache.get(key)
+    const oxStart = performance.now()
+    const encoded = await optimise(quantized, width, height, level)
+    oxipngMs += performance.now() - oxStart
+    oxipngCount += 1
+    oxipngCache.set(key, encoded)
+    return encoded
+  }
+
+  async function consider(colors) {
+    if (timedOut()) {
+      timedOutFlag = true
+      return
+    }
+    if (revision !== 'phase2' && shouldSkipHigherColor(colors, attempts)) {
+      skippedHigher += 1
+      attempts.push({ colors, accepted: false, skipped: true, mae: null, edge: null, alpha: null, alphaEdge: null, ssim: null })
+      return
+    }
+    const quantStart = quantizeMs
+    const quantized = await quantizeOnce(colors)
+    const thisQuantizeMs = quantizeMs - quantStart
+    const compareStart = performance.now()
+    const metrics = await compare(pixels, quantized, width, height, true)
+    compareMs += performance.now() - compareStart
+    const accepted = qualityAccepts(metrics)
+    attempts.push({
+      colors,
+      accepted,
+      skipped: false,
+      mae: metrics.mae,
+      edge: metrics.edgeError,
+      alpha: metrics.alphaError,
+      alphaEdge: metrics.alphaEdgeError,
+      ssim: metrics.ssim,
+      p95: metrics.p95Error,
+      p99: metrics.p99Error,
+      blockMaeMax: metrics.blockMaeMax ?? null,
+      blockHotRatio: metrics.blockHotRatio ?? null,
+    })
+    if (!accepted || timedOut()) {
+      if (timedOut()) timedOutFlag = true
+      return
+    }
+    const oxStart = oxipngMs
+    const fast = await optimiseOnce(colors, plan.fastLevel, quantized)
+    qualified.push({
+      colors,
+      quantized,
+      metrics,
+      size: fast.size,
+      bytes: fast.bytes,
+      encodeMs: thisQuantizeMs + (oxipngMs - oxStart),
+    })
+  }
+
+  for (const colors of plan.colors) {
+    await consider(colors)
+    if (timedOutFlag) break
+  }
+
+  if (revision !== 'phase2' && !timedOutFlag && analysis.colorEntropy < 0.35) {
+    const bestSoFar = qualified.reduce((best, item) => (!best || item.size < best.size ? item : best), null)
+    if (bestSoFar && bestSoFar.colors >= 48 && !quantizeCache.has(16)) {
+      await consider(16)
+    }
+  }
+
+  qualified.sort((left, right) => left.size - right.size)
+  const finalists = qualified.slice(0, plan.maxFinalists)
+  let best = null
+  for (const item of finalists) {
+    if (timedOut()) {
+      timedOutFlag = true
+      break
+    }
+    const oxStart = oxipngMs
+    let finalBytes = item
+    if (plan.fastLevel !== plan.oxipngLevel) {
+      finalBytes = await optimiseOnce(item.colors, plan.oxipngLevel, item.quantized)
+    }
+    const compareStart = performance.now()
+    const metrics = await compare(pixels, item.quantized, width, height, false)
+    compareMs += performance.now() - compareStart
+    if (!qualityAccepts(metrics)) continue
+    best = preferCandidate(best, {
+      size: finalBytes.size,
+      bytes: finalBytes.bytes,
+      metrics,
+      colors: item.colors,
+      encodeMs: item.encodeMs + (oxipngMs - oxStart),
+    })
+  }
+
+  if (!best && !timedOutFlag && revision !== 'phase2') {
+    for (const colors of [16, 32, 48, 64]) {
+      if (quantizeCache.has(colors)) continue
+      await consider(colors)
+      if (qualified.some((item) => item.colors === colors)) break
+    }
+    qualified.sort((left, right) => left.size - right.size)
+    for (const item of qualified.slice(0, plan.maxFinalists)) {
+      if (best && item.size > best.size * 1.02) continue
+      const oxStart = oxipngMs
+      let finalBytes = item
+      if (plan.fastLevel !== plan.oxipngLevel) finalBytes = await optimiseOnce(item.colors, plan.oxipngLevel, item.quantized)
+      const compareStart = performance.now()
+      const metrics = await compare(pixels, item.quantized, width, height, false)
+      compareMs += performance.now() - compareStart
+      if (!qualityAccepts(metrics)) continue
+      best = preferCandidate(best, {
+        size: finalBytes.size,
+        bytes: finalBytes.bytes,
+        metrics,
+        colors: item.colors,
+        encodeMs: item.encodeMs + (oxipngMs - oxStart),
+      })
+    }
+  }
+
+  let qualityStatus = best ? 'ok' : 'unqualified'
+  if (best) best = { ...best, accepted: true }
+  if (!best && !timedOutFlag && revision !== 'phase2') {
+    const quantized = await quantizeOnce(256)
+    const compareStart = performance.now()
+    const metrics = await compare(pixels, quantized, width, height, false)
+    compareMs += performance.now() - compareStart
+    const accepted = qualityAccepts(metrics)
+    attempts.push({
+      colors: 256,
+      accepted,
+      skipped: false,
+      mae: metrics.mae,
+      edge: metrics.edgeError,
+      alpha: metrics.alphaError,
+      alphaEdge: metrics.alphaEdgeError,
+      ssim: metrics.ssim,
+      p95: metrics.p95Error,
+      p99: metrics.p99Error,
+      blockMaeMax: metrics.blockMaeMax ?? null,
+      blockHotRatio: metrics.blockHotRatio ?? null,
+    })
+    const encoded = await optimiseOnce(256, plan.oxipngLevel, quantized)
+    qualityStatus = accepted ? 'ok' : 'unqualified'
+    best = { size: encoded.size, bytes: encoded.bytes, metrics, colors: 256, encodeMs: 0, accepted }
+  }
+  if (timedOutFlag && !best) qualityStatus = 'timeout'
+
+  return {
+    output: best,
+    analysis,
+    plan,
+    attempts,
+    quantizeCount,
+    oxipngCount,
+    quantizeMs,
+    compareMs,
+    oxipngMs,
+    skippedHigher,
+    timedOut: timedOutFlag,
+    qualityStatus,
+    totalMs: performance.now() - started,
+    revision,
+  }
+}

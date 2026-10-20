@@ -1,0 +1,13 @@
+node_modules/
+dist/
+offline/
+standalone/
+rust-core/target/
+.DS_Store
+*.log
+.env
+.env.*
+public/samples/
+轻压-双击离线版.html
+.vite/
+*.local

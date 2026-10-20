@@ -1,0 +1,35 @@
+{
+  "name": "image-compressor",
+  "version": "1.0.0",
+  "description": "",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "core:test": "cargo test --manifest-path rust-core/Cargo.toml",
+    "core:build": "cargo build --release --target wasm32-unknown-unknown --manifest-path rust-core/Cargo.toml && wasm-bindgen --target web --out-dir public/qingya-core rust-core/target/wasm32-unknown-unknown/release/qingya_core.wasm",
+    "core:bench": "node scripts/bench-analyzer.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.2",
+    "@squoosh-kit/avif": "^0.2.4",
+    "@squoosh-kit/imagequant": "^0.2.4",
+    "@squoosh-kit/mozjpeg": "^0.2.4",
+    "@squoosh-kit/oxipng": "^0.2.4",
+    "@squoosh-kit/webp": "^0.2.7",
+    "element-plus": "^2.14.5",
+    "heic-to": "^1.5.2",
+    "jszip": "^3.10.1",
+    "pngcrush-wasm": "^1.0.4",
+    "svgo": "^3.3.2",
+    "vue": "^3.5.42"
+  },
+  "devDependencies": {
+    "vite": "^8.2.2"
+  }
+}

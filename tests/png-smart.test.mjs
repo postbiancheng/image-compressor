@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { preferCandidate, qualityAccepts, searchPngCandidates, shouldSkipHigherColor } from '../src/png-smart.mjs'
+
+const metrics = (overrides) => ({
+  mae: 1,
+  edgeError: 4,
+  alphaError: null,
+  alphaEdgeError: 0,
+  ssim: 0.99,
+  blockHotRatio: 0,
+  ...overrides,
+})
+
+test('a higher palette is skipped only after a small one passes', () => {
+  const passes = [{ colors: 6, accepted: true, alphaEdge: 0 }]
+  assert.equal(shouldSkipHigherColor(16, passes), true)
+  assert.equal(shouldSkipHigherColor(8, passes), true)
+  assert.equal(shouldSkipHigherColor(4, passes), false)
+  assert.equal(shouldSkipHigherColor(16, [{ colors: 8, accepted: true }]), false)
+  const mid = [{ colors: 32, accepted: true, alphaEdge: 2 }]
+  assert.equal(shouldSkipHigherColor(48, mid), false)
+  const fringe = [{ colors: 24, accepted: true, alphaEdge: 7.2 }]
+  assert.equal(shouldSkipHigherColor(32, fringe), false)
+})
+
+test('near-equal files prefer lower edge, then SSIM, then hot blocks, then time', () => {
+  const current = { size: 1000, metrics: metrics({ edgeError: 5, ssim: 0.99, blockHotRatio: 0.2 }), encodeMs: 10 }
+  assert.equal(preferCandidate(current, { size: 900, metrics: metrics({}), encodeMs: 10 }).size, 900)
+  assert.equal(preferCandidate(current, { size: 1010, metrics: metrics({ edgeError: 4 }), encodeMs: 10 }).metrics.edgeError, 4)
+  assert.equal(preferCandidate(current, { size: 1010, metrics: metrics({ edgeError: 5, ssim: 0.999 }), encodeMs: 10 }).metrics.ssim, 0.999)
+  assert.equal(preferCandidate(current, { size: 1010, metrics: metrics({ edgeError: 5, ssim: 0.99, blockHotRatio: 0.01 }), encodeMs: 10 }).metrics.blockHotRatio, 0.01)
+  assert.equal(preferCandidate(current, { size: 1010, metrics: metrics({ edgeError: 5, ssim: 0.99, blockHotRatio: 0.2 }), encodeMs: 1 }).encodeMs, 1)
+})
+
+test('a failing quantizer is a technical fault, not a quality pass', async () => {
+  await assert.rejects(() => searchPngCandidates({
+    pixels: new Uint8Array(16),
+    width: 2,
+    height: 2,
+    analyze: async () => ({ colorEntropy: 0.1, semiTransparentRatio: 0 }),
+    planFor: async () => ({ colors: [8], dither: 1, fastLevel: 1, oxipngLevel: 2, maxFinalists: 2 }),
+    compare: async () => metrics({}),
+    quantize: async () => { throw new Error('quantize failed') },
+    optimise: async () => ({ size: 1, bytes: new Uint8Array(1) }),
+  }))
+})
+
+test('nothing that passes the gates is reported as accepted', async () => {
+  let optimiseCalls = 0
+  const result = await searchPngCandidates({
+    pixels: new Uint8Array(16),
+    width: 2,
+    height: 2,
+    analyze: async () => ({ colorEntropy: 0.1, semiTransparentRatio: 0 }),
+    planFor: async () => ({ colors: [8, 4], dither: 1, fastLevel: 1, oxipngLevel: 2, maxFinalists: 2 }),
+    compare: async () => metrics({ mae: 9, edgeError: 20 }),
+    quantize: async () => new Uint8Array(16),
+    optimise: async () => {
+      optimiseCalls += 1
+      return { size: 10, bytes: new Uint8Array(10) }
+    },
+  })
+  assert.equal(qualityAccepts(result.output.metrics), false)
+  assert.equal(result.output.accepted, false)
+  assert.equal(result.qualityStatus, 'unqualified')
+  assert.equal(result.output.colors, 256)
+  assert.equal(optimiseCalls, 1)
+})

@@ -1,0 +1,18 @@
+[package]
+name = "qingya-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "QingYa browser-side image analysis core"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "0.2"
+
+[profile.release]
+lto = true
+opt-level = "s"
+codegen-units = 1
