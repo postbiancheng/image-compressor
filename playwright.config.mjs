@@ -17,6 +17,9 @@ export default defineConfig({
     baseURL,
     headless: true,
     trace: 'retain-on-failure',
+    launchOptions: {
+      args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
+    },
   },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
   webServer: {

@@ -3,9 +3,9 @@ import { ElMessage } from 'element-plus'
 import JSZip from 'jszip'
 import { optimize as optimizeSvg } from 'svgo/dist/svgo.browser.js'
 import { rustFeatures } from './qingya-features.js'
-import { coreAdvise, coreAnalyze, coreAvifPlan, coreCompare, coreJpegPlan, corePlan, coreWebpPlan } from './qingya-core.js'
 import { savingPercent } from './batch-results.mjs'
-import { createBrowserEncoder, pngCodecPromise, pngcrushPromise } from './codec-runtime.mjs'
+import { createBrowserCore, createBrowserEncoder, createBrowserPngCodec, pngcrushPromise } from './codec-runtime.mjs'
+import { isCancelledError } from './job-errors.mjs'
 import { compressFile } from './compress-file.mjs'
 import { batchSummaryLabel, formatBytes, formatProgress, resultChangeClass, resultChangeLabel } from './display-stats.mjs'
 import { zipEntries, triggerDownload } from './download-batch.mjs'
@@ -94,6 +94,10 @@ export function setupApp() {
   const saving = computed(() => savingPercent(files.value))
   const canRun = computed(() => files.value.length > 0 && !processing.value)
   const encoder = createBrowserEncoder()
+  const pngCodec = createBrowserPngCodec()
+  const core = createBrowserCore()
+  const controllers = new Map()
+  let stopBatch = false
 
   const readSettings = () => ({
     targetOutputFor,
@@ -166,17 +170,31 @@ export function setupApp() {
     addFiles(dropped.length ? dropped : event.dataTransfer?.files)
   }
   const removeFile = (item) => {
+    controllers.get(item.id)?.abort()
     URL.revokeObjectURL(item.url)
     if (item.result?.url) URL.revokeObjectURL(item.result.url)
     files.value = files.value.filter((file) => file.id !== item.id)
   }
   const clearFiles = () => {
+    stopBatch = true
+    controllers.forEach((controller) => controller.abort())
     files.value.forEach((item) => { URL.revokeObjectURL(item.url); if (item.result?.url) URL.revokeObjectURL(item.result.url) })
     files.value = []
     progress.value = 0
   }
+  const cancelFile = (item) => {
+    if (!item || item.status === 'done' || item.status === 'cancelled' || item.status === 'error') return
+    item.status = 'cancelled'
+    item.stage = ''
+    item.error = ''
+    controllers.get(item.id)?.abort()
+  }
+  const cancelAllFiles = () => {
+    stopBatch = true
+    files.value.forEach((item) => cancelFile(item))
+  }
 
-  const compress = (file, report) => compressFile(file, report, readSettings, {
+  const compress = (file, report, signal) => compressFile(file, report, readSettings, {
     features: rustFeatures,
     paintFrame,
     readBitmap,
@@ -184,17 +202,18 @@ export function setupApp() {
     paletteError,
     decodeEncoded,
     canvasBlob,
-    wasmBlob: encoder.wasmBlob,
-    pngCodecPromise,
+    wasmBlob: (name, imageData, options, type, fileSignal) => encoder.wasmBlob(name, imageData, options, type, fileSignal || signal),
+    pngCodecPromise: Promise.resolve(pngCodec),
     pngcrushPromise,
     optimizeSvg,
-    coreAnalyze,
-    corePlan,
-    coreCompare,
-    coreJpegPlan,
-    coreWebpPlan,
-    coreAvifPlan,
-    coreAdvise,
+    coreAnalyze: (pixels, width, height) => core.coreAnalyze(pixels, width, height, signal),
+    corePlan: (analysis, extreme) => core.corePlan(analysis, extreme, signal),
+    coreCompare: (original, candidate, width, height, fast) => core.coreCompare(original, candidate, width, height, fast, signal),
+    coreJpegPlan: (analysis) => core.coreJpegPlan(analysis, signal),
+    coreWebpPlan: (analysis) => core.coreWebpPlan(analysis, signal),
+    coreAvifPlan: (analysis) => core.coreAvifPlan(analysis, signal),
+    coreAdvise: (analysis) => core.coreAdvise(analysis, signal),
+    signal,
   })
 
   const runCompression = async () => {
@@ -208,6 +227,7 @@ export function setupApp() {
       cropHeight: cropHeight.value,
     })
     if (warning) return ElMessage.warning(warning)
+    stopBatch = false
     processing.value = true
     progress.value = 2
     stageLabel.value = '正在准备'
@@ -218,16 +238,25 @@ export function setupApp() {
       elapsed.value = Math.round((Date.now() - startedAt) / 100) / 10
     }, 200)
     try {
-      const total = files.value.length
+      const batch = [...files.value]
+      const total = batch.length
       for (let index = 0; index < total; index += 1) {
-        const item = files.value[index]
-        if (!item) continue
+        const item = batch[index]
+        if (!item || !files.value.includes(item)) continue
+        if (stopBatch || item.status === 'cancelled') {
+          item.status = 'cancelled'
+          item.stage = ''
+          item.error = ''
+          continue
+        }
         progressIndex.value = index
         item.status = 'processing'
         item.stage = '正在准备'
         item.error = ''
         item.notice = ''
         currentName.value = item.file.name
+        const controller = new AbortController()
+        controllers.set(item.id, controller)
         const report = (label, fraction) => {
           stageLabel.value = label
           item.stage = label
@@ -235,16 +264,31 @@ export function setupApp() {
         }
         await paintFrame()
         try {
-          const blob = await compress(item.file, report)
-          if (item.result?.url) URL.revokeObjectURL(item.result.url)
-          item.result = { blob, size: blob.size, url: URL.createObjectURL(blob), name: nameFor(item.file, targetOutputFor(item.file)) }
-          item.notice = blob.qingyaNotice || ''
-          item.status = 'done'
-          item.stage = ''
+          if (controller.signal.aborted || item.status === 'cancelled') throw new DOMException('已取消', 'AbortError')
+          const blob = await compress(item.file, report, controller.signal)
+          if (controller.signal.aborted || item.status === 'cancelled') {
+            item.status = 'cancelled'
+            item.stage = ''
+            item.error = ''
+          } else {
+            if (item.result?.url) URL.revokeObjectURL(item.result.url)
+            item.result = { blob, size: blob.size, url: URL.createObjectURL(blob), name: nameFor(item.file, targetOutputFor(item.file)) }
+            item.notice = blob.qingyaNotice || ''
+            item.status = 'done'
+            item.stage = ''
+          }
         } catch (error) {
-          item.status = 'error'
-          item.stage = ''
-          item.error = error?.message || '压缩失败'
+          if (item.status === 'cancelled' || isCancelledError(error)) {
+            item.status = 'cancelled'
+            item.stage = ''
+            item.error = ''
+          } else {
+            item.status = 'error'
+            item.stage = ''
+            item.error = error?.message || '压缩失败'
+          }
+        } finally {
+          controllers.delete(item.id)
         }
         progress.value = Math.round(((index + 1) / total) * 100)
         await paintFrame()
@@ -271,6 +315,6 @@ export function setupApp() {
     acceptedAttribute, filePicker, files, dragging, mode, customCompression, formatMode, formatChoice, output, activeSettingsTab, jpgBackground, handleJpgBackgroundChange, sizeMode, sizeOptions, maxEdge, quality, pngColors, pngDither, pngEncoder, extreme,
     jpegProgressive, jpegOptimize, jpegTrellis, jpegTrellisLoops, webpMethod, webpSharpYuv, webpLossless,
     avifQuality, avifSpeed, cropRatioW, cropRatioH, cropWidth, cropHeight, processing, progress, progressText, completed,
-    saving, canRun, formatBytes, resultChangeLabel, resultChangeClass, batchSummaryLabel, openPicker, handlePickerChange, onDragOver, onDragLeave, onDrop, removeFile, clearFiles, runCompression, downloadOne, downloadAll,
+    saving, canRun, formatBytes, resultChangeLabel, resultChangeClass, batchSummaryLabel, openPicker, handlePickerChange, onDragOver, onDragLeave, onDrop, removeFile, clearFiles, cancelFile, cancelAllFiles, runCompression, downloadOne, downloadAll,
   }
 }

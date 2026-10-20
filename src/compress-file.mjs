@@ -1,4 +1,5 @@
 import { attachAdvice } from './advice-smart.mjs'
+import { isCancelledError, isHardStopError } from './job-errors.mjs'
 import { searchAvifCandidates } from './avif-smart.mjs'
 import { avifOptionsForMode, jpegOptionsForMode, webpOptionsForMode } from './encode-options.mjs'
 import {
@@ -21,7 +22,15 @@ import { searchWebpCandidates } from './webp-smart.mjs'
  * Compress one file. Browser I/O and the qingya-core bindings are injected so
  * the branch order can be tested without WASM or a canvas.
  */
+function throwIfCancelled(signal) {
+  if (signal?.aborted) {
+    const error = new DOMException('已取消', 'AbortError')
+    throw error
+  }
+}
+
 export async function compressFile(file, report, readSettings, io) {
+  throwIfCancelled(io.signal)
   const targetOutput = readSettings().targetOutputFor(file)
   if (targetOutput === 'svg') {
     if (!isSvg(file)) throw new Error('SVG 输出仅支持 SVG 输入')
@@ -36,6 +45,7 @@ export async function compressFile(file, report, readSettings, io) {
   report?.('正在读取图片', 0.12)
   await io.paintFrame()
   const image = await io.readBitmap(file)
+  throwIfCancelled(io.signal)
   report?.('正在调整尺寸', 0.34)
   await io.paintFrame()
   const sourceWidth = image.width || image.naturalWidth
@@ -65,6 +75,7 @@ export async function compressFile(file, report, readSettings, io) {
   const settingsAtEncode = readSettings()
   const qualityValue = qualityScale(settingsAtEncode.mode, settingsAtEncode.quality)
   const imageData = ctx.getImageData(0, 0, width, height)
+  throwIfCancelled(io.signal)
   const data = new Uint8Array(imageData.data.buffer, imageData.data.byteOffset, imageData.data.byteLength)
   report?.('正在编码', 0.58)
   await io.paintFrame()
@@ -87,16 +98,19 @@ export async function compressFile(file, report, readSettings, io) {
         planFor: io.corePlan,
         compare: io.coreCompare,
         quantize: (pixels, imageWidth, imageHeight, colors, dither) => {
+          throwIfCancelled(io.signal)
           report?.(`正在编码 PNG ${colors} 色`, 0.7)
-          return codecs.quantizePng({ data: pixels, width: imageWidth, height: imageHeight }, colors, dither)
+          return codecs.quantizePng({ data: pixels, width: imageWidth, height: imageHeight }, colors, dither, io.signal)
         },
         optimise: async (pixels, imageWidth, imageHeight, level) => {
-          const blob = await codecs.optimisePng(pixels, imageWidth, imageHeight, level)
+          throwIfCancelled(io.signal)
+          const blob = await codecs.optimisePng(pixels, imageWidth, imageHeight, level, io.signal)
           return { size: blob.size, bytes: blob }
         },
       })
       if (pngSmart.output?.bytes && pngSmart.output.accepted && !pngSmart.plan?.preferLossless) result = pngSmart.output.bytes
-    } catch {
+    } catch (error) {
+      if (isHardStopError(error)) throw error
       pngSmart = null
       result = undefined
       noteSmartFallback()
@@ -107,18 +121,19 @@ export async function compressFile(file, report, readSettings, io) {
     if (pngSmartNeedsLossless(pngSmart)) {
       report?.('正在无损压缩 PNG', 0.75)
       await io.paintFrame()
-      result = await codecs.optimisePng(data, width, height, pngSmart.plan?.oxipngLevel || 2)
+      result = await codecs.optimisePng(data, width, height, pngSmart.plan?.oxipngLevel || 2, io.signal)
     } else {
       let chosen = null
       for (let step = 0; step < PNG_PROBE_COLORS.length; step += 1) {
+        throwIfCancelled(io.signal)
         const colors = PNG_PROBE_COLORS[step]
         report?.(`正在编码 ${colors} 色`, 0.55 + step * 0.12)
         await io.paintFrame()
-        const encoded = await codecs.encodePng(imageData, colors, 1, false)
+        const encoded = await codecs.encodePng(imageData, colors, 1, false, io.signal)
         const error = await io.paletteError(imageData, encoded)
         chosen = acceptPaletteEncode(chosen, encoded, error)
       }
-      result = chosen || await codecs.encodePng(imageData, 256, 1, false)
+      result = chosen || await codecs.encodePng(imageData, 256, 1, false, io.signal)
     }
   } else if (!result && targetOutput === 'png') {
     const useCrushInput = unchanged && sameFormat && readSettings().pngEncoder === 'pngcrush'
@@ -127,15 +142,16 @@ export async function compressFile(file, report, readSettings, io) {
       const crush = await io.pngcrushPromise
       if (!crush) throw new Error('PNGCrush WASM 编码器不可用')
       try {
-        result = await crush(pngBlob, readSettings().extreme)
+        result = await crush(pngBlob, readSettings().extreme, io.signal)
       } catch (error) {
+        if (isCancelledError(error)) throw error
         if (!isPngcrushTimeout(error)) throw error
         result = pngBlob
       }
     } else {
       const codecs = await io.pngCodecPromise
       const custom = readSettings()
-      result = await codecs.encodePng(imageData, custom.pngColors, custom.pngDither, custom.extreme)
+      result = await codecs.encodePng(imageData, custom.pngColors, custom.pngDither, custom.extreme, io.signal)
     }
   } else if (targetOutput === 'jpg') {
     const jpegCustom = readSettings().jpegCustom
@@ -150,20 +166,22 @@ export async function compressFile(file, report, readSettings, io) {
           planFor: io.coreJpegPlan,
           compare: io.coreCompare,
           encode: async (quality) => {
+            throwIfCancelled(io.signal)
             report?.(`正在编码 JPEG 质量 ${quality}`, 0.7)
             await io.paintFrame()
-            const blob = await io.wasmBlob('mozjpeg', { data, width, height }, jpegOptions(quality), outputType)
+            const blob = await io.wasmBlob('mozjpeg', { data, width, height }, jpegOptions(quality), outputType, io.signal)
             return { size: blob.size, bytes: blob }
           },
           decode: io.decodeEncoded,
         })
         if (smart.output?.bytes) result = smart.output.bytes
-      } catch {
+      } catch (error) {
+        if (isHardStopError(error)) throw error
         result = undefined
         noteSmartFallback()
       }
     }
-    if (!result) result = await io.wasmBlob('mozjpeg', { data, width, height }, jpegOptions(Math.round(qualityValue * 100)), outputType)
+    if (!result) result = await io.wasmBlob('mozjpeg', { data, width, height }, jpegOptions(Math.round(qualityValue * 100)), outputType, io.signal)
   } else if (targetOutput === 'webp') {
     if (io.features.webpOptimizer && readSettings().mode === 'standard') {
       try {
@@ -175,22 +193,24 @@ export async function compressFile(file, report, readSettings, io) {
           planFor: io.coreWebpPlan,
           compare: io.coreCompare,
           encode: async (quality) => {
+            throwIfCancelled(io.signal)
             report?.(`正在编码 WebP 质量 ${quality}`, 0.7)
             await io.paintFrame()
-            const blob = await io.wasmBlob('webp', { data, width, height }, webpOptionsForMode('standard', quality), outputType)
+            const blob = await io.wasmBlob('webp', { data, width, height }, webpOptionsForMode('standard', quality), outputType, io.signal)
             return { size: blob.size, bytes: blob }
           },
           decode: io.decodeEncoded,
         })
         if (smart.output?.bytes) result = smart.output.bytes
-      } catch {
+      } catch (error) {
+        if (isHardStopError(error)) throw error
         result = undefined
         noteSmartFallback()
       }
     }
     if (!result) {
       const custom = readSettings()
-      result = await io.wasmBlob('webp', { data, width, height }, webpOptionsForMode(custom.mode, Math.round(qualityValue * 100), custom.webpCustom), outputType)
+      result = await io.wasmBlob('webp', { data, width, height }, webpOptionsForMode(custom.mode, Math.round(qualityValue * 100), custom.webpCustom), outputType, io.signal)
     }
   } else if (targetOutput === 'avif') {
     if (io.features.avifOptimizer && readSettings().mode === 'standard') {
@@ -203,29 +223,34 @@ export async function compressFile(file, report, readSettings, io) {
           planFor: io.coreAvifPlan,
           compare: io.coreCompare,
           encode: async (quality) => {
-            const blob = await io.wasmBlob('avif', { data, width, height }, avifOptionsForMode('standard', quality), outputType)
+            throwIfCancelled(io.signal)
+            const blob = await io.wasmBlob('avif', { data, width, height }, avifOptionsForMode('standard', quality), outputType, io.signal)
             return { size: blob.size, bytes: blob }
           },
           decode: io.decodeEncoded,
         })
         if (smart.output?.bytes) result = smart.output.bytes
-      } catch {
+      } catch (error) {
+        if (isHardStopError(error)) throw error
         result = undefined
         noteSmartFallback()
       }
     }
     if (!result) {
       const custom = readSettings()
-      result = await io.wasmBlob('avif', { data, width, height }, avifOptionsForMode(custom.mode, 50, custom.avifCustom), outputType)
+      result = await io.wasmBlob('avif', { data, width, height }, avifOptionsForMode(custom.mode, 50, custom.avifCustom), outputType, io.signal)
     }
   } else {
     result = await io.canvasBlob(canvas, outputType, outputType === 'image/png' ? undefined : qualityValue)
   }
   try {
+    throwIfCancelled(io.signal)
     await attachAdvice(io.features.compressionAdvisor, result, async () => io.coreAdvise(await io.coreAnalyze(data, width, height)))
-  } catch {
+  } catch (error) {
+    if (isHardStopError(error)) throw error
     /* 建议失败不改变输出字节 */
   }
+  throwIfCancelled(io.signal)
   const output = keepIfLarger(result)
   if (result?.qingyaAdvice) output.qingyaAdvice = result.qingyaAdvice
   if (smartNotice && output) output.qingyaNotice = smartNotice

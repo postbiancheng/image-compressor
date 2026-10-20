@@ -195,6 +195,43 @@ test('PNG smart lossless uses the planned oxipng level', async () => {
   assert.equal(env.reports.includes('正在无损压缩 PNG'), true)
 })
 
+test('a PNG timeout or cancellation does not continue with another encode', async () => {
+  const timedOut = harness({
+    state: { target: 'png' },
+    io: {
+      corePlan: async () => ({ preferLossless: false, oxipngLevel: 2, colors: [16], dither: 1, fastLevel: 1, maxFinalists: 1 }),
+      pngCodecPromise: Promise.resolve({
+        quantizePng: async () => { throw new Error('PNG 处理超时') },
+        optimisePng: async () => { throw new Error('optimise should not run') },
+        encodePng: async () => { throw new Error('encode should not run') },
+      }),
+    },
+  })
+  await assert.rejects(timedOut.run(fileOf('a.png', 100, 'image/png')), /PNG 处理超时/)
+
+  const cancelled = harness({
+    state: { target: 'png' },
+    io: { coreAnalyze: async () => { throw new DOMException('已取消', 'AbortError') } },
+  })
+  await assert.rejects(cancelled.run(fileOf('a.png', 100, 'image/png')), (error) => error.name === 'AbortError')
+  assert.equal(cancelled.pngCalls.length, 0)
+})
+
+test('a JPEG encode timeout is not replaced by the fixed fallback', async () => {
+  let calls = 0
+  const env = harness({
+    io: {
+      wasmBlob: async () => {
+        calls += 1
+        if (calls === 1) throw new Error('编码超时')
+        return new Blob([new Uint8Array(8)])
+      },
+    },
+  })
+  await assert.rejects(env.run(fileOf('photo.jpg', 100, 'image/jpeg')), /编码超时/)
+  assert.equal(calls, 1)
+})
+
 test('a PNG smart failure still probes palettes and records the notice', async () => {
   const env = harness({
     state: { target: 'png' },
