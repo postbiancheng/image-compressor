@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- e2e fixture: verbose on purpose so SVGO has redundant markup to remove -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64px" height="48px" viewBox="0 0 64 48" version="1.1" id="e2e-icon">
+  <title>e2e icon</title>
+  <desc>flat graphic used by the browser compression test</desc>
+  <metadata>generator=scripts/generate-e2e-fixtures.mjs</metadata>
+  <g id="layer" transform="translate(0, 0)" opacity="1" fill-opacity="1" stroke="none">
+    <rect x="0" y="0" width="64" height="48" fill="#2244aa" fill-opacity="1" stroke="none" stroke-width="0" />
+    <rect x="0" y="0" width="64" height="48" fill="#2244aa" fill-opacity="1" stroke="none" stroke-width="0" />
+    <circle cx="32" cy="24" r="12" fill="#ffcc00" fill-opacity="1" stroke="none" />
+    <circle cx="32" cy="24" r="12" fill="#ffcc00" fill-opacity="1" stroke="none" />
+  </g>
+</svg>
