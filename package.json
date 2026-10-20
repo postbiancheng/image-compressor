@@ -10,7 +10,7 @@
     "core:test": "cargo test --manifest-path rust-core/Cargo.toml",
     "core:build": "cargo build --release --target wasm32-unknown-unknown --manifest-path rust-core/Cargo.toml && wasm-bindgen --target web --out-dir public/qingya-core rust-core/target/wasm32-unknown-unknown/release/qingya_core.wasm",
     "core:bench": "node scripts/bench-analyzer.mjs",
-    "codecs:sync": "node scripts/make-standalone.mjs"
+    "codecs:sync": "node scripts/sync-codecs.mjs"
   },
   "keywords": [],
   "author": "",
@@ -32,5 +32,8 @@
   },
   "devDependencies": {
     "vite": "^8.2.2"
+  },
+  "overrides": {
+    "source-map-js": "1.2.2"
   }
 }

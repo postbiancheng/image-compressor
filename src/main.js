@@ -34,30 +34,31 @@ const sizeOptions = [
 
 const pngCodecPromise = import(/* @vite-ignore */ new URL('codecs/png/index.mjs', window.location.href).href)
 
-const wasmModules = window.__picSmallerWasm || {}
+const codecModuleUrl = {
+  mozjpeg: 'codecs/mozjpeg/mozjpeg_enc.js',
+  webp: 'codecs/webp/webp_enc.js',
+  avif: 'codecs/avif/avif_enc.js',
+}
 const wasmModuleCache = new Map()
 const loadWasmModule = async (name) => {
-  if (!wasmModules[name]) return null
-  if (!wasmModuleCache.has(name)) wasmModuleCache.set(name, wasmModules[name]({ wasmBinary: wasmModules[`${name}Binary`] }))
+  const path = codecModuleUrl[name]
+  if (!path) return null
+  if (!wasmModuleCache.has(name)) {
+    const url = new URL(path, window.location.href).href
+    wasmModuleCache.set(name, import(/* @vite-ignore */ url).then((mod) => mod.default()))
+  }
   return wasmModuleCache.get(name)
 }
 
-const pngcrushPromise = (() => {
-  const bundle = window.__pngcrushWasm
-  if (!bundle) return Promise.resolve(null)
-  const binaryFromBase64 = (value) => Uint8Array.from(atob(value), (character) => character.charCodeAt(0)).buffer
-  const workerSource = bundle.workerSource.replace(
-    'pngcrush.callMain([...extraArgs, \'input.png\', \'output.png\']);',
-    'try { pngcrush.callMain([...extraArgs, \'input.png\', \'output.png\']); } catch (exitError) { /* pngcrush reports success by exiting */ }',
-  )
-  const workerUrl = URL.createObjectURL(new Blob([workerSource], { type: 'application/javascript' }))
-  const moduleUrl = URL.createObjectURL(new Blob([bundle.moduleSource], { type: 'application/javascript' }))
-  const binaryUrl = URL.createObjectURL(new Blob([binaryFromBase64(bundle.wasmBase64)], { type: 'application/wasm' }))
-
-  return Promise.resolve(async (file, bruteForce = false) => {
+const pngcrushUrls = {
+  worker: new URL('codecs/pngcrush/worker.js', window.location.href).href,
+  module: new URL('codecs/pngcrush/pngcrush.js', window.location.href).href,
+  binary: new URL('codecs/pngcrush/pngcrush.wasm', window.location.href).href,
+}
+const pngcrushPromise = Promise.resolve(async (file, bruteForce = false) => {
     const bytes = file instanceof Blob ? new Uint8Array(await file.arrayBuffer()) : file
     return new Promise((resolve, reject) => {
-      const worker = new Worker(workerUrl)
+      const worker = new Worker(pngcrushUrls.worker)
       const finish = (callback) => {
         if (settled) return
         settled = true
@@ -76,15 +77,14 @@ const pngcrushPromise = (() => {
       worker.postMessage({
         type: 'run',
         file: bytes,
-        wasmJSUrl: moduleUrl,
-        wasmBinaryUrl: binaryUrl,
+        wasmJSUrl: pngcrushUrls.module,
+        wasmBinaryUrl: pngcrushUrls.binary,
         args: bruteForce
           ? ['-brute', '-rem', 'alla', '-nofilecheck', '-reduce']
           : ['-rem', 'alla', '-nofilecheck', '-reduce', '-m', '6'],
       }, bytes?.buffer ? [bytes.buffer] : [])
     })
-  })
-})()
+})
 
 const formatBytes = (bytes = 0) => {
   if (bytes < 1024) return `${bytes} B`
@@ -288,7 +288,7 @@ createApp({
 
     const readBitmap = async (file) => {
       if (isHeic(file)) {
-        if (!window.HeicTo) throw new Error('当前离线版未加载 HEIC 解码器')
+        if (!window.HeicTo) throw new Error('HEIC 解码器未加载')
         return window.HeicTo({ blob: file, type: 'bitmap' })
       }
       if ('createImageBitmap' in window) {
@@ -318,53 +318,7 @@ createApp({
     const encoderPending = new Map()
     const ensureEncoderWorker = () => {
       if (encoderWorker) return
-        const scriptUrl = new URL('embedded-codecs.js', window.location.href).href
-        const analyzerUrl = qingyaWasmUrl()
-        const source = `
-          self.window = self
-          importScripts(${JSON.stringify(scriptUrl)})
-          const cache = new Map()
-          const plainAnalysis = (view) => ({
-            width: view.width, height: view.height,
-            colorCountEstimate: view.colorCountEstimate, colorEntropy: view.colorEntropy,
-            edgeDensity: view.edgeDensity, textureComplexity: view.textureComplexity,
-            gradientScore: view.gradientScore, hasTransparency: view.hasTransparency,
-            transparentRatio: view.transparentRatio, semiTransparentRatio: view.semiTransparentRatio,
-            imageType: view.imageType, confidence: view.confidence, sampledPixels: view.sampledPixels,
-          })
-          self.onmessage = async (event) => {
-            const { id, kind, name, image, width, height, options } = event.data
-            if (kind === 'analyze') {
-              try {
-                if (!self.__qingyaCore) {
-                  const mod = await import(${JSON.stringify(analyzerUrl)})
-                  await mod.default()
-                  self.__qingyaCore = mod
-                }
-                const view = self.__qingyaCore.analyzeImage(image, width, height)
-                const analysis = plainAnalysis(view)
-                if (view.free) view.free()
-                self.postMessage({ id, analysis })
-              } catch (error) {
-                self.postMessage({ id, error: error && error.message ? error.message : '分析失败' })
-              }
-              return
-            }
-            try {
-              const factories = self.__picSmallerWasm || {}
-              if (!factories[name]) throw new Error('编码器不可用')
-              if (!cache.has(name)) cache.set(name, factories[name]({ wasmBinary: factories[name + 'Binary'] }))
-              const module = await cache.get(name)
-              if (!module.encode) throw new Error('编码器不可用')
-              const encoded = module.encode(image, width, height, options)
-              const bytes = encoded instanceof Uint8Array ? new Uint8Array(encoded) : new Uint8Array(encoded)
-              self.postMessage({ id, bytes }, [bytes.buffer])
-            } catch (error) {
-              self.postMessage({ id, error: error && error.message ? error.message : '编码失败' })
-            }
-          }
-        `
-        encoderWorker = new Worker(URL.createObjectURL(new Blob([source], { type: 'application/javascript' })))
+        encoderWorker = new Worker(new URL('codecs/encoder-worker.js', window.location.href), { type: 'module' })
         encoderWorker.onmessage = (event) => {
           const pending = encoderPending.get(event.data?.id)
           if (!pending) return
@@ -426,7 +380,7 @@ createApp({
       if (!rustFeatures.imageAnalyzer) return Promise.resolve(null)
       const image = new Uint8Array(imageData.data)
       return postToEncoder(
-        { kind: 'analyze', image, width: imageData.width, height: imageData.height },
+        { kind: 'analyze', image, width: imageData.width, height: imageData.height, analyzerUrl: qingyaWasmUrl() },
         [image.buffer],
         encodeTimeoutMs(imageData.width, imageData.height),
       )

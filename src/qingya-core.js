@@ -3,7 +3,6 @@ import { rustFeatures } from './qingya-features.js'
 import { resolveQingyaWasmUrl } from './qingya-url.mjs'
 
 const wasmModuleUrl = () => {
-  if (typeof window !== 'undefined' && window.__qingyaCoreUrl) return window.__qingyaCoreUrl
   const page = typeof window !== 'undefined' ? window.location.href : 'http://localhost/'
   return resolveQingyaWasmUrl(page)
 }
@@ -13,9 +12,7 @@ let modulePromise = null
 async function loadModule() {
   if (!modulePromise) {
     modulePromise = import(/* @vite-ignore */ wasmModuleUrl()).then(async (mod) => {
-      const binary = typeof window !== 'undefined' ? window.__qingyaWasmBinary : undefined
-      if (binary) await mod.default(binary)
-      else await mod.default()
+      await mod.default()
       return mod
     }).catch((error) => {
       modulePromise = null

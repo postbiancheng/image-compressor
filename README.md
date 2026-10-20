@@ -16,6 +16,16 @@ npm run build    # 产出 dist/
 npm run preview  # 预览构建结果
 ```
 
+## Docker
+
+镜像在构建阶段用 Node 打包前端，运行阶段由 nginx 提供 `dist/`。不需要 Rust。宿主端口默认 `8080`，可用 `HOST_PORT` 修改。
+
+```bash
+docker compose up -d --build
+```
+
+浏览器打开 `http://localhost:8080/`。编码器 WASM 在 `public/codecs/`，由 `npm run codecs:sync` 从 `node_modules` 复制。
+
 ## 智能压缩开关
 
 见 `src/qingya-features.js`：
