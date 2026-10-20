@@ -1,5 +1,3 @@
-import { rustFeatures } from './qingya-features.js'
-
 import { resolveQingyaWasmUrl } from './qingya-url.mjs'
 
 const wasmModuleUrl = () => {
@@ -40,13 +38,7 @@ function plainAnalysis(view) {
   }
 }
 
-/**
- * Analyze RGBA pixels. Returns null when the analyzer flag is off or WASM fails,
- * so the existing encoder path can continue unchanged.
- * @param {Uint8Array} pixels
- * @param {number} width
- * @param {number} height
- */
+/** Run a function with the loaded qingya-core module. */
 async function withModule(run) {
   const mod = await loadModule()
   return run(mod)
@@ -174,22 +166,3 @@ export async function coreAdvise(analysis) {
   }
 }
 
-export async function analyzeImage(pixels, width, height) {
-  if (!rustFeatures.imageAnalyzer) return null
-  try {
-    const mod = await loadModule()
-    const view = mod.analyzeImage(pixels, width, height)
-    try {
-      return plainAnalysis(view)
-    } finally {
-      view.free?.()
-    }
-  } catch (error) {
-    console.warn('轻压图片分析不可用，已回退到现有流程', error)
-    return null
-  }
-}
-
-export function qingyaWasmUrl() {
-  return wasmModuleUrl()
-}

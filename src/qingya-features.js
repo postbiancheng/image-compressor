@@ -3,8 +3,6 @@
  * fixed encoder on the measured sets. Custom mode keeps the controls on screen.
  * AVIF, stepwise resize, and the read-only advice stay off.
  * @type {{
- *   imageAnalyzer: boolean,
- *   qualityMetrics: boolean,
  *   pngOptimizer: boolean,
  *   jpegOptimizer: boolean,
  *   webpOptimizer: boolean,
@@ -14,8 +12,6 @@
  * }}
  */
 export const rustFeatures = {
-  imageAnalyzer: false,
-  qualityMetrics: false,
   pngOptimizer: true,
   jpegOptimizer: true,
   webpOptimizer: true,

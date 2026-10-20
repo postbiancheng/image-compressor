@@ -2,7 +2,7 @@
 
 轻压的浏览器端图片分析核心。Phase 1 只包含 `image-analyzer`。编码仍由现有 MozJPEG、ImageQuant、OxiPNG、libwebp、AVIF 和 PNGCrush 完成。
 
-分析开关默认关闭。打开 `src/qingya-features.js` 里的 `imageAnalyzer` 后，现有编码 Worker 会在压缩前多做一次分析；WASM 加载或分析失败时，压缩继续走原来的编码器。
+浏览器里的 JPEG、WebP、PNG 搜索通过 `coreAnalyze` 调用这里的 `analyzeImage`。编码 Worker 不再单独做一次结果被丢掉的预分析。
 
 ## 构建
 
