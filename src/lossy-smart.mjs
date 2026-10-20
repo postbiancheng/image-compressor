@@ -33,18 +33,17 @@ export async function searchLossyCandidates({
   const rescue = qualities.find((quality) => quality !== baselineQuality && quality !== predicted && quality > predicted)
   if (predicted && state.encodeCount < maxEncodes) {
     const candidate = await measure(encode, decode, compare, pixels, width, height, state, predicted, maxEncodes)
-    const near = nearBaseline(candidate.metrics, baseline.metrics)
-    const worthIt = candidate.size < baseline.size * 0.98
-    state.attempts.push(attemptOf(candidate, near && worthIt))
-    if (near && worthIt) best = candidate.size < best.size ? { ...candidate, accepted: true } : best
-    else if (!near && rescue && state.encodeCount < maxEncodes) {
+    const decision = await acceptLower(nearBaseline, compare, pixels, width, height, state, candidate, baseline)
+    state.attempts.push(attemptOf(candidate, decision.accepted))
+    if (decision.accepted && candidate.size < best.size) best = { ...candidate, accepted: true }
+    else if (decision.missedGate && rescue && state.encodeCount < maxEncodes) {
       const fallback = await measure(encode, decode, compare, pixels, width, height, state, rescue, maxEncodes)
-      const fallbackNear = nearBaseline(fallback.metrics, baseline.metrics)
-      const fallbackWorth = fallback.size < baseline.size * 0.98
-      state.attempts.push(attemptOf(fallback, fallbackNear && fallbackWorth))
-      if (fallbackNear && fallbackWorth && fallback.size < best.size) best = { ...fallback, accepted: true }
+      const fallbackDecision = await acceptLower(nearBaseline, compare, pixels, width, height, state, fallback, baseline)
+      state.attempts.push(attemptOf(fallback, fallbackDecision.accepted))
+      if (fallbackDecision.accepted && fallback.size < best.size) best = { ...fallback, accepted: true }
     }
   }
+  delete best.decoded
   return {
     output: best,
     analysis,
@@ -73,7 +72,20 @@ async function measure(encode, decode, compare, pixels, width, height, state, qu
   const compareStart = performance.now()
   const metrics = await compare(pixels, decoded, width, height, true)
   state.compareMs += performance.now() - compareStart
-  return { quality, size: encoded.size, bytes: encoded.bytes, metrics, encodeMs }
+  return { quality, size: encoded.size, bytes: encoded.bytes, metrics, encodeMs, decoded }
+}
+
+async function acceptLower(nearBaseline, compare, pixels, width, height, state, candidate, baseline) {
+  const worthIt = candidate.size < baseline.size * 0.98
+  const fastNear = nearBaseline(candidate.metrics, baseline.metrics)
+  if (!fastNear) return { accepted: false, missedGate: true }
+  if (!worthIt) return { accepted: false, missedGate: false }
+  const compareStart = performance.now()
+  const full = await compare(pixels, candidate.decoded, width, height, false)
+  state.compareMs += performance.now() - compareStart
+  candidate.metrics = full
+  const accepted = nearBaseline(full, baseline.metrics)
+  return { accepted, missedGate: !accepted }
 }
 
 function attemptOf(record, accepted) {

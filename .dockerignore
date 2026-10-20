@@ -1,0 +1,7 @@
+node_modules
+dist
+.git
+rust-core/target
+standalone
+*.md
+!README.md

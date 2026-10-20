@@ -1,0 +1,56 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.83.0
+          targets: wasm32-unknown-unknown
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install wasm-bindgen-cli 0.2.129
+        run: |
+          set -euo pipefail
+          url=https://github.com/rustwasm/wasm-bindgen/releases/download/0.2.129/wasm-bindgen-0.2.129-x86_64-unknown-linux-musl.tar.gz
+          curl -fsSL -o /tmp/wasm-bindgen.tgz "$url"
+          echo "82d12bb940e2d4e72e0d5605387fc1b8ca179044e012b620f0ce4e7440e8320e  /tmp/wasm-bindgen.tgz" | sha256sum -c -
+          tar -xzf /tmp/wasm-bindgen.tgz -C /tmp
+          mkdir -p "$HOME/.local/bin"
+          install -m 755 /tmp/wasm-bindgen-0.2.129-x86_64-unknown-linux-musl/wasm-bindgen "$HOME/.local/bin/wasm-bindgen"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/wasm-bindgen" --version
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Rust tests
+        run: npm run core:test
+
+      - name: Rebuild committed WASM
+        run: npm run core:build
+
+      - name: Fail if committed WASM is stale
+        run: |
+          if ! git diff --exit-code -- public/qingya-core; then
+            echo "::error::public/qingya-core 与当前源码不一致。请在本机安装 Rust 1.83.0 和 wasm-bindgen-cli 0.2.129，运行 npm run core:build，然后提交 public/qingya-core/。"
+            exit 1
+          fi
+
+      - name: JavaScript tests
+        run: node --test tests/*.test.mjs
+
+      - name: Production build
+        run: npm run build

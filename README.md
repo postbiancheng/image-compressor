@@ -16,6 +16,16 @@ npm run build    # 产出 dist/
 npm run preview  # 预览构建结果
 ```
 
+## Docker
+
+镜像在构建阶段用 Node 打包前端，运行阶段由 nginx 提供 `dist/`。不需要 Rust。宿主端口默认 `8080`，可用 `HOST_PORT` 修改。
+
+```bash
+docker compose up -d --build
+```
+
+浏览器打开 `http://localhost:8080/`。编码器 WASM 在 `public/codecs/`，由 `npm run codecs:sync` 从 `node_modules` 复制。
+
 ## 智能压缩开关
 
 见 `src/qingya-features.js`：
@@ -33,14 +43,24 @@ npm run preview  # 预览构建结果
 
 ## Rust 核心
 
-`rust-core/` 提供分析、画质比较和压缩计划。浏览器 WASM 在 `public/qingya-core/`。
+`rust-core/` 提供分析、画质比较和压缩计划。浏览器 WASM 在 `public/qingya-core/`，并且提交在仓库里。工具链固定为 Rust 1.83.0（`rust-toolchain.toml`）和 wasm-bindgen-cli 0.2.129。
 
 ```bash
 npm run core:test
 npm run core:build
 ```
 
-需要 Rust、`wasm32-unknown-unknown`、`wasm-bindgen`。
+改了 Rust 核心后运行 `npm run core:build`，并把 `public/qingya-core/` 一起提交。
+
+`npm install` 会通过 `prepare` 执行 `git config core.hooksPath .githooks`。没有 `.git` 时（包括 Docker 构建里只复制了 `package.json` 的 `npm ci`）这一步直接跳过。
+
+暂存区改到 `rust-core/`、`rust-toolchain.toml` 或任意 `Cargo.toml` / `Cargo.lock` 时，`.githooks/pre-commit` 会运行 `npm run core:build`。重编结果和暂存内容不一致就拒绝提交，需要再执行 `git add public/qingya-core`。没改这些路径时钩子不做任何事。
+
+没装好 Rust 1.83.0、`wasm32-unknown-unknown` 或 wasm-bindgen-cli 0.2.129 时，钩子会打印安装方式并拒绝提交。跳过一次检查可以用 `git commit --no-verify`，或 `QINGYA_SKIP_WASM_CHECK=1 git commit`。
+
+## CI
+
+这个仓库目前没有接上会执行工作流的 CI 服务。`.github/workflows/ci.yml` 仍然留着：Origin 没有自己的工作流格式，Depot 和 Buildkite 会跑仓库里的 GitHub Actions。接上之后它会跑 `npm run core:test`、`node --test tests/*.test.mjs`、`npm run build`，并核对 `public/qingya-core/`。在那之前，本地 pre-commit 钩子负责拦住过期的 WASM。
 
 ## 测试
 

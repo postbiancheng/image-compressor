@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { avifOptionsForMode, jpegOptionsForMode, webpOptionsForMode } from '../src/encode-options.mjs'
+import { jpegEncodeOptions } from '../src/jpeg-smart.mjs'
+import { webpEncodeOptions } from '../src/webp-smart.mjs'
+
+const dirty = { progressive: false, optimize: false, trellis: false, trellisLoops: 1, method: 0, lossless: true, sharpYuv: true, quality: 12, speed: 1 }
+
+test('standard JPEG and WebP ignore the custom panel', () => {
+  assert.deepEqual(jpegOptionsForMode('standard', 85, dirty), jpegEncodeOptions(85))
+  assert.deepEqual(webpOptionsForMode('standard', 75, dirty), webpEncodeOptions(75))
+  assert.equal(avifOptionsForMode('standard', 50, dirty).quality, 50)
+  assert.equal(avifOptionsForMode('standard', 50, dirty).speed, 6)
+})
+
+test('custom mode keeps the panel flags', () => {
+  const jpeg = jpegOptionsForMode('custom', 70, dirty)
+  assert.equal(jpeg.progressive, false)
+  assert.equal(jpeg.optimize_coding, false)
+  assert.equal(jpeg.trellis_multipass, false)
+  assert.equal(jpeg.trellis_loops, 1)
+  const webp = webpOptionsForMode('custom', 60, dirty)
+  assert.equal(webp.method, 0)
+  assert.equal(webp.lossless, 1)
+  assert.equal(webp.use_sharp_yuv, 1)
+  const avif = avifOptionsForMode('custom', 50, dirty)
+  assert.equal(avif.quality, 12)
+  assert.equal(avif.speed, 1)
+})

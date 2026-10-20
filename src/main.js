@@ -8,11 +8,15 @@ import { optimize as optimizeSvg } from 'svgo/dist/svgo.browser.js'
 import { rustFeatures } from './qingya-features.js'
 import { coreAdvise, coreAnalyze, coreAvifPlan, coreCompare, coreJpegPlan, corePlan, coreWebpPlan, qingyaWasmUrl } from './qingya-core.js'
 import { attachAdvice } from './advice-smart.mjs'
-import { searchAvifCandidates, avifEncodeOptions } from './avif-smart.mjs'
+import { searchAvifCandidates } from './avif-smart.mjs'
+import { avifOptionsForMode, jpegOptionsForMode, webpOptionsForMode } from './encode-options.mjs'
+import { savingPercent, uniqueDownloadName } from './batch-results.mjs'
 import { searchJpegCandidates } from './jpeg-smart.mjs'
+import { keepOriginalIfNotSmaller, nameFor, outputForOriginalFile } from './output-policy.mjs'
 import { searchPngCandidates } from './png-smart.mjs'
-import { drawScaled } from './resize-smart.mjs'
-import { searchWebpCandidates, webpEncodeOptions } from './webp-smart.mjs'
+import { drawScaled, planFrame } from './resize-smart.mjs'
+import { MAX_SVG_BYTES, svgTooLarge } from './svg-limit.mjs'
+import { searchWebpCandidates } from './webp-smart.mjs'
 import './style.css'
 
 const supportedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'avif', 'heic', 'heif']
@@ -28,38 +32,33 @@ const sizeOptions = [
   { value: 'crop-size', label: '按尺寸裁剪', description: '裁剪为指定宽高，居中保留画面' },
 ]
 
-const codecBase = '/codecs'
-const pngJpegPromise = window.__picSmallerCodecs
-  ? Promise.resolve(window.__picSmallerCodecs)
-  : import(/* @vite-ignore */ `${codecBase}/png/index.mjs`).then(async (png) => {
-      const jpeg = await import(/* @vite-ignore */ `${codecBase}/jpeg/index.mjs`)
-      return { ...png, ...jpeg }
-    })
+const pngCodecPromise = import(/* @vite-ignore */ new URL('codecs/png/index.mjs', window.location.href).href)
 
-const wasmModules = window.__picSmallerWasm || {}
+const codecModuleUrl = {
+  mozjpeg: 'codecs/mozjpeg/mozjpeg_enc.js',
+  webp: 'codecs/webp/webp_enc.js',
+  avif: 'codecs/avif/avif_enc.js',
+}
 const wasmModuleCache = new Map()
 const loadWasmModule = async (name) => {
-  if (!wasmModules[name]) return null
-  if (!wasmModuleCache.has(name)) wasmModuleCache.set(name, wasmModules[name]({ wasmBinary: wasmModules[`${name}Binary`] }))
+  const path = codecModuleUrl[name]
+  if (!path) return null
+  if (!wasmModuleCache.has(name)) {
+    const url = new URL(path, window.location.href).href
+    wasmModuleCache.set(name, import(/* @vite-ignore */ url).then((mod) => mod.default()))
+  }
   return wasmModuleCache.get(name)
 }
 
-const pngcrushPromise = (() => {
-  const bundle = window.__pngcrushWasm
-  if (!bundle) return Promise.resolve(null)
-  const binaryFromBase64 = (value) => Uint8Array.from(atob(value), (character) => character.charCodeAt(0)).buffer
-  const workerSource = bundle.workerSource.replace(
-    'pngcrush.callMain([...extraArgs, \'input.png\', \'output.png\']);',
-    'try { pngcrush.callMain([...extraArgs, \'input.png\', \'output.png\']); } catch (exitError) { /* pngcrush reports success by exiting */ }',
-  )
-  const workerUrl = URL.createObjectURL(new Blob([workerSource], { type: 'application/javascript' }))
-  const moduleUrl = URL.createObjectURL(new Blob([bundle.moduleSource], { type: 'application/javascript' }))
-  const binaryUrl = URL.createObjectURL(new Blob([binaryFromBase64(bundle.wasmBase64)], { type: 'application/wasm' }))
-
-  return Promise.resolve(async (file, bruteForce = false) => {
+const pngcrushUrls = {
+  worker: new URL('codecs/pngcrush/worker.js', window.location.href).href,
+  module: new URL('codecs/pngcrush/pngcrush.js', window.location.href).href,
+  binary: new URL('codecs/pngcrush/pngcrush.wasm', window.location.href).href,
+}
+const pngcrushPromise = Promise.resolve(async (file, bruteForce = false) => {
     const bytes = file instanceof Blob ? new Uint8Array(await file.arrayBuffer()) : file
     return new Promise((resolve, reject) => {
-      const worker = new Worker(workerUrl)
+      const worker = new Worker(pngcrushUrls.worker)
       const finish = (callback) => {
         if (settled) return
         settled = true
@@ -78,15 +77,14 @@ const pngcrushPromise = (() => {
       worker.postMessage({
         type: 'run',
         file: bytes,
-        wasmJSUrl: moduleUrl,
-        wasmBinaryUrl: binaryUrl,
+        wasmJSUrl: pngcrushUrls.module,
+        wasmBinaryUrl: pngcrushUrls.binary,
         args: bruteForce
           ? ['-brute', '-rem', 'alla', '-nofilecheck', '-reduce']
           : ['-rem', 'alla', '-nofilecheck', '-reduce', '-m', '6'],
       }, bytes?.buffer ? [bytes.buffer] : [])
     })
-  })
-})()
+})
 
 const formatBytes = (bytes = 0) => {
   if (bytes < 1024) return `${bytes} B`
@@ -96,18 +94,7 @@ const formatBytes = (bytes = 0) => {
 const extensionOf = (file) => (file.name.match(/\.([^.]+)$/)?.[1] || '').toLowerCase()
 const isSupported = (file) => supportedExtensions.includes(extensionOf(file)) || /^image\/(jpeg|png|webp|gif|svg|avif|heic|heif)$/i.test(file.type)
 const isHeic = (file) => ['heic', 'heif'].includes(extensionOf(file)) || /^image\/hei[cf]$/i.test(file.type)
-const extensionFor = (output) => output === 'webp' ? 'webp' : output === 'png' ? 'png' : output === 'avif' ? 'avif' : output === 'svg' ? 'svg' : 'jpg'
-const nameFor = (file, output) => `${file.name.replace(/\.[^.]+$/, '')}.${extensionFor(output)}`
 const isSvg = (file) => extensionOf(file) === 'svg' || file.type === 'image/svg+xml'
-const outputForOriginalFile = (file) => {
-  const extension = extensionOf(file)
-  if (extension === 'jpeg' || extension === 'jpg' || file.type === 'image/jpeg') return 'jpg'
-  if (extension === 'png' || file.type === 'image/png') return 'png'
-  if (extension === 'webp' || file.type === 'image/webp') return 'webp'
-  if (extension === 'avif' || file.type === 'image/avif') return 'avif'
-  if (extension === 'svg' || file.type === 'image/svg+xml') return 'svg'
-  return 'jpg'
-}
 const download = (blob, name) => {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
@@ -215,9 +202,9 @@ createApp({
     })
 
     const completed = computed(() => files.value.filter((item) => item.status === 'done'))
-    const originalTotal = computed(() => files.value.reduce((sum, item) => sum + item.file.size, 0))
+    const originalTotal = computed(() => completed.value.reduce((sum, item) => sum + item.file.size, 0))
     const finalTotal = computed(() => completed.value.reduce((sum, item) => sum + item.result.size, 0))
-    const saving = computed(() => originalTotal.value && finalTotal.value ? Math.round((1 - finalTotal.value / originalTotal.value) * 100) : 0)
+    const saving = computed(() => savingPercent(files.value))
     const canRun = computed(() => files.value.length > 0 && !processing.value)
 
     const addFiles = (incoming) => {
@@ -290,38 +277,18 @@ createApp({
       progress.value = 0
     }
 
-    const getResize = (sourceWidth, sourceHeight) => {
-      if (sizeMode.value === 'original') return { sx: 0, sy: 0, sw: sourceWidth, sh: sourceHeight, width: sourceWidth, height: sourceHeight }
-      const edge = Math.max(64, Math.min(16384, Number(maxEdge.value) || 1920))
-      if (sizeMode.value === 'width') return { sx: 0, sy: 0, sw: sourceWidth, sh: sourceHeight, width: edge, height: Math.max(1, Math.round(sourceHeight * edge / sourceWidth)) }
-      if (sizeMode.value === 'height') return { sx: 0, sy: 0, sw: sourceWidth, sh: sourceHeight, width: Math.max(1, Math.round(sourceWidth * edge / sourceHeight)), height: edge }
-      if (sizeMode.value === 'short' || sizeMode.value === 'long') {
-        const basis = sizeMode.value === 'short' ? Math.min(sourceWidth, sourceHeight) : Math.max(sourceWidth, sourceHeight)
-        const ratio = edge / basis
-        return { sx: 0, sy: 0, sw: sourceWidth, sh: sourceHeight, width: Math.max(1, Math.round(sourceWidth * ratio)), height: Math.max(1, Math.round(sourceHeight * ratio)) }
-      }
-      if (sizeMode.value === 'crop-ratio') {
-        const targetRatio = Number(cropRatioW.value) / Number(cropRatioH.value)
-        let sw = sourceWidth, sh = sourceHeight, sx = 0, sy = 0
-        if (sourceWidth / sourceHeight > targetRatio) { sw = sourceHeight * targetRatio; sx = (sourceWidth - sw) / 2 }
-        else { sh = sourceWidth / targetRatio; sy = (sourceHeight - sh) / 2 }
-        return { sx, sy, sw, sh, width: Math.max(1, Math.round(sw)), height: Math.max(1, Math.round(sh)) }
-      }
-      if (sizeMode.value === 'crop-size') {
-        const targetWidth = Math.max(1, Number(cropWidth.value) || 1920)
-        const targetHeight = Math.max(1, Number(cropHeight.value) || 1080)
-        const ratio = Math.max(targetWidth / sourceWidth, targetHeight / sourceHeight)
-        const sw = targetWidth / ratio
-        const sh = targetHeight / ratio
-        return { sx: (sourceWidth - sw) / 2, sy: (sourceHeight - sh) / 2, sw, sh, width: targetWidth, height: targetHeight }
-      }
-      const ratio = Math.min(1, edge / Math.max(sourceWidth, sourceHeight))
-      return { sx: 0, sy: 0, sw: sourceWidth, sh: sourceHeight, width: Math.max(1, Math.round(sourceWidth * ratio)), height: Math.max(1, Math.round(sourceHeight * ratio)) }
-    }
+    const getResize = (sourceWidth, sourceHeight) => planFrame(sourceWidth, sourceHeight, {
+      sizeMode: sizeMode.value,
+      maxEdge: maxEdge.value,
+      cropRatioW: cropRatioW.value,
+      cropRatioH: cropRatioH.value,
+      cropWidth: cropWidth.value,
+      cropHeight: cropHeight.value,
+    })
 
     const readBitmap = async (file) => {
       if (isHeic(file)) {
-        if (!window.HeicTo) throw new Error('当前离线版未加载 HEIC 解码器')
+        if (!window.HeicTo) throw new Error('HEIC 解码器未加载')
         return window.HeicTo({ blob: file, type: 'bitmap' })
       }
       if ('createImageBitmap' in window) {
@@ -351,53 +318,7 @@ createApp({
     const encoderPending = new Map()
     const ensureEncoderWorker = () => {
       if (encoderWorker) return
-        const scriptUrl = new URL('embedded-codecs.js', window.location.href).href
-        const analyzerUrl = qingyaWasmUrl()
-        const source = `
-          self.window = self
-          importScripts(${JSON.stringify(scriptUrl)})
-          const cache = new Map()
-          const plainAnalysis = (view) => ({
-            width: view.width, height: view.height,
-            colorCountEstimate: view.colorCountEstimate, colorEntropy: view.colorEntropy,
-            edgeDensity: view.edgeDensity, textureComplexity: view.textureComplexity,
-            gradientScore: view.gradientScore, hasTransparency: view.hasTransparency,
-            transparentRatio: view.transparentRatio, semiTransparentRatio: view.semiTransparentRatio,
-            imageType: view.imageType, confidence: view.confidence, sampledPixels: view.sampledPixels,
-          })
-          self.onmessage = async (event) => {
-            const { id, kind, name, image, width, height, options } = event.data
-            if (kind === 'analyze') {
-              try {
-                if (!self.__qingyaCore) {
-                  const mod = await import(${JSON.stringify(analyzerUrl)})
-                  await mod.default()
-                  self.__qingyaCore = mod
-                }
-                const view = self.__qingyaCore.analyzeImage(image, width, height)
-                const analysis = plainAnalysis(view)
-                if (view.free) view.free()
-                self.postMessage({ id, analysis })
-              } catch (error) {
-                self.postMessage({ id, error: error && error.message ? error.message : '分析失败' })
-              }
-              return
-            }
-            try {
-              const factories = self.__picSmallerWasm || {}
-              if (!factories[name]) throw new Error('编码器不可用')
-              if (!cache.has(name)) cache.set(name, factories[name]({ wasmBinary: factories[name + 'Binary'] }))
-              const module = await cache.get(name)
-              if (!module.encode) throw new Error('编码器不可用')
-              const encoded = module.encode(image, width, height, options)
-              const bytes = encoded instanceof Uint8Array ? new Uint8Array(encoded) : new Uint8Array(encoded)
-              self.postMessage({ id, bytes }, [bytes.buffer])
-            } catch (error) {
-              self.postMessage({ id, error: error && error.message ? error.message : '编码失败' })
-            }
-          }
-        `
-        encoderWorker = new Worker(URL.createObjectURL(new Blob([source], { type: 'application/javascript' })))
+        encoderWorker = new Worker(new URL('codecs/encoder-worker.js', window.location.href), { type: 'module' })
         encoderWorker.onmessage = (event) => {
           const pending = encoderPending.get(event.data?.id)
           if (!pending) return
@@ -413,29 +334,57 @@ createApp({
           encoderWorker = null
         }
     }
-    const encodeOffThread = (name, imageData, options) => new Promise((resolve, reject) => {
-      ensureEncoderWorker()
-      const id = ++encoderRequestId
-      const image = new Uint8Array(imageData.data)
-      encoderPending.set(id, { resolve, reject })
-      encoderWorker.postMessage({ id, name, image, width: imageData.width, height: imageData.height, options }, [image.buffer])
-    })
-    const analyzeOffThread = (imageData) => new Promise((resolve, reject) => {
-      if (!rustFeatures.imageAnalyzer) {
-        resolve(null)
-        return
-      }
+    const encodeTimeoutMs = (width, height) => Math.min(180000, 20000 + Math.ceil((width * height) / 1e6) * 15000)
+    const postToEncoder = (message, transfer, timeoutMs) => new Promise((resolve, reject) => {
       try {
         ensureEncoderWorker()
       } catch (error) {
         reject(error)
         return
       }
-      const image = new Uint8Array(imageData.data)
       const id = ++encoderRequestId
-      encoderPending.set(id, { resolve, reject })
-      encoderWorker.postMessage({ id, kind: 'analyze', image, width: imageData.width, height: imageData.height }, [image.buffer])
+      const timer = setTimeout(() => {
+        if (!encoderPending.has(id)) return
+        encoderPending.delete(id)
+        reject(new Error('编码超时'))
+        if (encoderWorker) {
+          encoderWorker.terminate()
+          encoderWorker = null
+        }
+      }, timeoutMs)
+      const finish = (fn) => {
+        clearTimeout(timer)
+        fn()
+      }
+      encoderPending.set(id, {
+        resolve: (value) => finish(() => resolve(value)),
+        reject: (error) => finish(() => reject(error)),
+      })
+      try {
+        encoderWorker.postMessage({ ...message, id }, transfer)
+      } catch (error) {
+        encoderPending.delete(id)
+        clearTimeout(timer)
+        reject(error)
+      }
     })
+    const encodeOffThread = (name, imageData, options) => {
+      const image = new Uint8Array(imageData.data)
+      return postToEncoder(
+        { name, image, width: imageData.width, height: imageData.height, options },
+        [image.buffer],
+        encodeTimeoutMs(imageData.width, imageData.height),
+      )
+    }
+    const analyzeOffThread = (imageData) => {
+      if (!rustFeatures.imageAnalyzer) return Promise.resolve(null)
+      const image = new Uint8Array(imageData.data)
+      return postToEncoder(
+        { kind: 'analyze', image, width: imageData.width, height: imageData.height, analyzerUrl: qingyaWasmUrl() },
+        [image.buffer],
+        encodeTimeoutMs(imageData.width, imageData.height),
+      )
+    }
     const wasmBlob = async (name, imageData, options, type) => {
       try {
         return new Blob([await encodeOffThread(name, imageData, options)], { type })
@@ -482,6 +431,7 @@ createApp({
       const targetOutput = targetOutputFor(file)
       if (targetOutput === 'svg') {
         if (!isSvg(file)) throw new Error('SVG 输出仅支持 SVG 输入')
+        if (svgTooLarge(file.size)) throw new Error(`SVG 超过 ${MAX_SVG_BYTES / 1024 / 1024}MB，已跳过优化`)
         report?.('正在优化 SVG', 0.35)
         await paintFrame()
         const source = await file.text()
@@ -499,7 +449,7 @@ createApp({
       const { sx, sy, sw, sh, width, height } = getResize(sourceWidth, sourceHeight)
       const unchanged = sx === 0 && sy === 0 && width === sourceWidth && height === sourceHeight
       const sameFormat = targetOutput === outputForOriginalFile(file)
-      const keepIfLarger = (encoded) => unchanged && sameFormat && encoded.size >= file.size ? file : encoded
+      const keepIfLarger = (encoded) => keepOriginalIfNotSmaller(file, encoded, { unchanged, targetOutput })
       const canvas = document.createElement('canvas')
       canvas.width = width
       canvas.height = height
@@ -526,15 +476,20 @@ createApp({
       report?.('正在编码', 0.58)
       await paintFrame()
       let result
+      let smartNotice = ''
+      let pngSmart = null
+      const noteSmartFallback = () => {
+        smartNotice = '智能压缩不可用，已改用固定参数'
+      }
       if (targetOutput === 'png' && rustFeatures.pngOptimizer && mode.value === 'standard') {
         try {
-          const codecs = await pngJpegPromise
-          const smart = await searchPngCandidates({
+          const codecs = await pngCodecPromise
+          pngSmart = await searchPngCandidates({
             pixels: data,
             width,
             height,
-            extreme: mode.value === 'custom' && extreme.value,
-            budgetMs: mode.value === 'custom' && extreme.value ? 20000 : 8000,
+            extreme: false,
+            budgetMs: 8000,
             analyze: coreAnalyze,
             planFor: corePlan,
             compare: coreCompare,
@@ -547,24 +502,33 @@ createApp({
               return { size: blob.size, bytes: blob }
             },
           })
-          if (smart.output?.bytes) result = smart.output.bytes
+          if (pngSmart.output?.bytes && pngSmart.output.accepted && !pngSmart.plan?.preferLossless) result = pngSmart.output.bytes
         } catch {
+          pngSmart = null
           result = undefined
+          noteSmartFallback()
         }
       }
       if (!result && targetOutput === 'png' && mode.value === 'standard') {
-        const codecs = await pngJpegPromise
-        const levels = [64, 16, 4]
-        let chosen = null
-        for (let step = 0; step < levels.length; step += 1) {
-          const colors = levels[step]
-          report?.(`正在编码 ${colors} 色`, 0.55 + step * 0.12)
+        const codecs = await pngCodecPromise
+        const needsLossless = pngSmart && (pngSmart.plan?.preferLossless || pngSmart.qualityStatus === 'lossless' || pngSmart.qualityStatus === 'unqualified' || pngSmart.qualityStatus === 'timeout')
+        if (needsLossless) {
+          report?.('正在无损压缩 PNG', 0.75)
           await paintFrame()
-          const encoded = await codecs.encodePng(imageData, colors, 1, false)
-          const error = await paletteError(imageData, encoded)
-          if (error <= 2 && (!chosen || encoded.size < chosen.size)) chosen = encoded
+          result = await codecs.optimisePng(data, width, height, pngSmart.plan?.oxipngLevel || 2)
+        } else {
+          const levels = [64, 16, 4]
+          let chosen = null
+          for (let step = 0; step < levels.length; step += 1) {
+            const colors = levels[step]
+            report?.(`正在编码 ${colors} 色`, 0.55 + step * 0.12)
+            await paintFrame()
+            const encoded = await codecs.encodePng(imageData, colors, 1, false)
+            const error = await paletteError(imageData, encoded)
+            if (error <= 2 && (!chosen || encoded.size < chosen.size)) chosen = encoded
+          }
+          result = chosen || await codecs.encodePng(imageData, 256, 1, false)
         }
-        result = chosen || await codecs.encodePng(imageData, 256, 1, false)
       } else if (!result && targetOutput === 'png') {
         const pngBlob = unchanged && sameFormat && pngEncoder.value === 'pngcrush' ? file : await canvasBlob(canvas, 'image/png')
         if (pngEncoder.value === 'pngcrush') {
@@ -577,19 +541,12 @@ createApp({
             result = pngBlob
           }
         } else {
-          const codecs = await pngJpegPromise
+          const codecs = await pngCodecPromise
           result = await codecs.encodePng(imageData, pngColors.value, pngDither.value, extreme.value)
         }
       } else if (targetOutput === 'jpg') {
-        const jpegOptions = (quality) => ({
-          quality, baseline: false, arithmetic: false,
-          progressive: jpegProgressive.value, optimize_coding: jpegOptimize.value,
-          smoothing: 0, color_space: 3, quant_table: 3,
-          trellis_multipass: jpegTrellis.value, trellis_opt_zero: jpegTrellis.value,
-          trellis_opt_table: jpegTrellis.value, trellis_loops: Number(jpegTrellisLoops.value) || 3,
-          auto_subsample: true, chroma_subsample: 2, separate_chroma_quality: false,
-          chroma_quality: quality,
-        })
+        const jpegCustom = { progressive: jpegProgressive.value, optimize: jpegOptimize.value, trellis: jpegTrellis.value, trellisLoops: jpegTrellisLoops.value }
+        const jpegOptions = (quality) => jpegOptionsForMode(mode.value, quality, jpegCustom)
         if (rustFeatures.jpegOptimizer && mode.value === 'standard') {
           try {
             const smart = await searchJpegCandidates({
@@ -610,6 +567,7 @@ createApp({
             if (smart.output?.bytes) result = smart.output.bytes
           } catch {
             result = undefined
+            noteSmartFallback()
           }
         }
         if (!result) result = await wasmBlob('mozjpeg', { data, width, height }, jpegOptions(Math.round(qualityValue * 100)), outputType)
@@ -626,7 +584,7 @@ createApp({
               encode: async (quality) => {
                 report?.(`正在编码 WebP 质量 ${quality}`, 0.7)
                 await paintFrame()
-                const blob = await wasmBlob('webp', { data, width, height }, webpEncodeOptions(quality), outputType)
+                const blob = await wasmBlob('webp', { data, width, height }, webpOptionsForMode('standard', quality), outputType)
                 return { size: blob.size, bytes: blob }
               },
               decode: decodeEncoded,
@@ -634,17 +592,12 @@ createApp({
             if (smart.output?.bytes) result = smart.output.bytes
           } catch {
             result = undefined
+            noteSmartFallback()
           }
         }
-        if (!result) result = await wasmBlob('webp', { data, width, height }, {
-          quality: Math.round(qualityValue * 100), target_size: 0, target_PSNR: 0, method: Number(webpMethod.value),
-          sns_strength: 50, filter_strength: 60, filter_sharpness: 0, filter_type: 1, partitions: 0, segments: 4,
-          pass: 1, show_compressed: 0, preprocessing: 0, autofilter: 0, partition_limit: 0,
-          alpha_compression: 1, alpha_filtering: 1, alpha_quality: Math.round(qualityValue * 100),
-          lossless: webpLossless.value ? 1 : 0, exact: 0, image_hint: 0, emulate_jpeg_size: 0,
-          thread_level: 0, low_memory: 0, near_lossless: Math.round(qualityValue * 100), use_delta_palette: 0,
-          use_sharp_yuv: webpSharpYuv.value ? 1 : 0,
-        }, outputType)
+        if (!result) result = await wasmBlob('webp', { data, width, height }, webpOptionsForMode(mode.value, Math.round(qualityValue * 100), {
+          method: webpMethod.value, lossless: webpLossless.value, sharpYuv: webpSharpYuv.value,
+        }), outputType)
       } else if (targetOutput === 'avif') {
         if (rustFeatures.avifOptimizer && mode.value === 'standard') {
           try {
@@ -656,7 +609,7 @@ createApp({
               planFor: coreAvifPlan,
               compare: coreCompare,
               encode: async (quality) => {
-                const blob = await wasmBlob('avif', { data, width, height }, avifEncodeOptions(quality), outputType)
+                const blob = await wasmBlob('avif', { data, width, height }, avifOptionsForMode('standard', quality), outputType)
                 return { size: blob.size, bytes: blob }
               },
               decode: decodeEncoded,
@@ -664,13 +617,12 @@ createApp({
             if (smart.output?.bytes) result = smart.output.bytes
           } catch {
             result = undefined
+            noteSmartFallback()
           }
         }
-        if (!result) result = await wasmBlob('avif', { data, width, height }, {
-          quality: Number(avifQuality.value), qualityAlpha: -1, denoiseLevel: 0, tileRowsLog2: 0, tileColsLog2: 0,
-          speed: Number(avifSpeed.value), subsample: 1, chromaDeltaQ: false, sharpness: 0,
-          enableSharpYUV: false, enableSharpDownsampling: false, tune: 0,
-        }, outputType)
+        if (!result) result = await wasmBlob('avif', { data, width, height }, avifOptionsForMode(mode.value, 50, {
+          quality: avifQuality.value, speed: avifSpeed.value,
+        }), outputType)
       } else {
         result = await canvasBlob(canvas, outputType, outputType === 'image/png' ? undefined : qualityValue)
       }
@@ -681,6 +633,7 @@ createApp({
       }
       const output = keepIfLarger(result)
       if (result?.qingyaAdvice) output.qingyaAdvice = result.qingyaAdvice
+      if (smartNotice && output) output.qingyaNotice = smartNotice
       return output
     }
 
@@ -707,6 +660,7 @@ createApp({
           item.status = 'processing'
           item.stage = '正在准备'
           item.error = ''
+          item.notice = ''
           currentName.value = item.file.name
           const report = (label, fraction) => {
             stageLabel.value = label
@@ -718,6 +672,7 @@ createApp({
             const blob = await compress(item.file, report)
             if (item.result?.url) URL.revokeObjectURL(item.result.url)
             item.result = { blob, size: blob.size, url: URL.createObjectURL(blob), name: nameFor(item.file, targetOutputFor(item.file)) }
+            item.notice = blob.qingyaNotice || ''
             item.status = 'done'
             item.stage = ''
           } catch (error) {
@@ -742,7 +697,8 @@ createApp({
       if (!completed.value.length) return
       if (completed.value.length === 1) return downloadOne(completed.value[0])
       const zip = new JSZip()
-      completed.value.forEach((item) => zip.file(item.result.name, item.result.blob))
+      const usedNames = new Set()
+      completed.value.forEach((item) => zip.file(uniqueDownloadName(usedNames, item.result.name), item.result.blob))
       download(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } }), 'compressed-images.zip')
     }
 
@@ -777,7 +733,7 @@ createApp({
             <div v-if="files.length" class="upload-heading"><el-button v-if="files.length" text type="danger" @click="clearFiles"><el-icon><Delete /></el-icon>清空列表</el-button></div>
             <input ref="filePicker" class="native-picker" type="file" :accept="acceptedAttribute" multiple @change="handlePickerChange">
             <div class="drop-zone" :class="{ 'is-dragging': dragging }" @click="openPicker" @dragover="onDragOver" @dragleave="onDragLeave" @drop="onDrop"><el-icon class="drop-icon"><UploadFilled /></el-icon><div class="drop-title">拖拽图片或文件夹到这里</div><div class="drop-desc">或 <em>点击选择图片</em></div><div class="drop-support">支持 JPG、PNG、WebP、GIF、SVG、AVIF、HEIC / HEIF；GIF、HEIC / HEIF 使用“原格式”时输出为 JPG。</div></div>
-            <div v-if="files.length" class="file-list"><div class="list-head"><span>文件</span><span>压缩结果</span><span></span></div><article v-for="item in files" :key="item.id" class="file-row"><img v-if="item.previewable" :src="item.url" :alt="item.file.name"><div v-else class="file-thumb"><el-icon><Picture /></el-icon></div><div class="file-meta"><strong>{{ item.file.name }}</strong><span>{{ formatBytes(item.file.size) }}</span><span v-if="item.status === 'processing'" class="processing">{{ item.stage || '正在处理…' }}</span><span v-if="item.status === 'error'" class="error">{{ item.error }}</span></div><div class="result-meta"><template v-if="item.status === 'done'"><strong>{{ formatBytes(item.result.size) }}</strong><span :class="item.result.size <= item.file.size ? 'saved' : 'increased'">{{ item.result.size < item.file.size ? '节省 ' + Math.round((1 - item.result.size / item.file.size) * 100) + '%' : item.result.size === item.file.size ? '保持原图' : '增大 ' + Math.round((item.result.size / item.file.size - 1) * 100) + '%' }}</span></template><span v-else>—</span></div><div class="file-actions"><el-button v-if="item.status === 'done'" circle text type="primary" @click="downloadOne(item)" title="下载"><el-icon><Download /></el-icon></el-button><el-button circle text type="danger" @click="removeFile(item)" title="移除"><el-icon><Delete /></el-icon></el-button></div></article></div>
+            <div v-if="files.length" class="file-list"><div class="list-head"><span>文件</span><span>压缩结果</span><span></span></div><article v-for="item in files" :key="item.id" class="file-row"><img v-if="item.previewable" :src="item.url" :alt="item.file.name"><div v-else class="file-thumb"><el-icon><Picture /></el-icon></div><div class="file-meta"><strong>{{ item.file.name }}</strong><span>{{ formatBytes(item.file.size) }}</span><span v-if="item.status === 'processing'" class="processing">{{ item.stage || '正在处理…' }}</span><span v-if="item.notice" class="notice">{{ item.notice }}</span><span v-if="item.status === 'error'" class="error">{{ item.error }}</span></div><div class="result-meta"><template v-if="item.status === 'done'"><strong>{{ formatBytes(item.result.size) }}</strong><span :class="item.result.size <= item.file.size ? 'saved' : 'increased'">{{ item.result.size < item.file.size ? '节省 ' + Math.round((1 - item.result.size / item.file.size) * 100) + '%' : item.result.size === item.file.size ? '保持原图' : '增大 ' + Math.round((item.result.size / item.file.size - 1) * 100) + '%' }}</span></template><span v-else>—</span></div><div class="file-actions"><el-button v-if="item.status === 'done'" circle text type="primary" @click="downloadOne(item)" title="下载"><el-icon><Download /></el-icon></el-button><el-button circle text type="danger" @click="removeFile(item)" title="移除"><el-icon><Delete /></el-icon></el-button></div></article></div>
             <el-empty v-else description="还没有选择图片" :image-size="76"><template #image><el-icon class="empty-icon"><Picture /></el-icon></template></el-empty>
             <div v-if="processing" class="progress-block"><div><span>{{ progressText }}</span><b>{{ progress }}%</b></div><el-progress :percentage="progress" :show-text="false" :stroke-width="7" striped striped-flow :duration="10"/></div>
             <footer class="actions"><div v-if="completed.length" class="summary"><span>已完成 {{ completed.length }} 张</span><strong>{{ saving > 0 ? '共节省 ' + saving + '%' : '处理完成' }}</strong></div><div class="action-buttons"><el-button :disabled="!canRun" :loading="processing" size="large" @click="runCompression"><el-icon><RefreshRight /></el-icon>开始压缩</el-button><el-button type="primary" size="large" :disabled="!completed.length || processing" @click="downloadAll"><el-icon><Files /></el-icon>{{ completed.length > 1 ? '下载 ZIP 压缩包' : '下载图片' }}</el-button></div></footer>

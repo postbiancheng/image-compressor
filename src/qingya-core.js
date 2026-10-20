@@ -1,6 +1,11 @@
 import { rustFeatures } from './qingya-features.js'
 
-const wasmModuleUrl = () => new URL('/qingya-core/qingya_core.js', window.location.href).href
+import { resolveQingyaWasmUrl } from './qingya-url.mjs'
+
+const wasmModuleUrl = () => {
+  const page = typeof window !== 'undefined' ? window.location.href : 'http://localhost/'
+  return resolveQingyaWasmUrl(page)
+}
 
 let modulePromise = null
 
