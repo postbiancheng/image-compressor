@@ -90,6 +90,23 @@ test('a prediction that saves under two percent stops at Q85', async () => {
   assert.equal(result.output.quality, 85)
 })
 
+test('a fast-only pass is rejected when the full compare fails', async () => {
+  const good = { ssim: 0.99, mae: 0.4, edgeError: 1, p95Error: 1, p99Error: 2, blockMaeMax: 1, blockHotRatio: 0 }
+  const bad = { ssim: 0.9, mae: 8, edgeError: 20, p95Error: 30, p99Error: 40, blockMaeMax: 20, blockHotRatio: 0.2 }
+  const result = await searchJpegCandidates({
+    pixels: new Uint8Array(16),
+    width: 2,
+    height: 2,
+    analyze: async () => ({ colorEntropy: 5 }),
+    planFor: async () => ({ qualities: [85, 80] }),
+    compare: async (_pixels, decoded, _width, _height, fast) => (fast ? decoded : bad),
+    encode: async (quality) => ({ bytes: good, size: quality === 85 ? 1000 : 700 }),
+    decode: async (bytes) => bytes,
+  })
+  assert.equal(result.output.quality, 85)
+  assert.deepEqual(result.attempts.map((item) => item.accepted), [true, false])
+})
+
 test('Q85 stays selected when the lower quality fails the gate, and encodes stop at three', async () => {
   const encoded = []
   const result = await searchJpegCandidates({

@@ -157,19 +157,31 @@ export async function searchJpegCandidates({
   const rescue = qualities.find((quality) => quality !== 85 && quality !== predicted && quality > predicted)
   if (predicted && state.encodeCount < maxEncodes) {
     const candidate = await measureCandidate(options, state, predicted)
-    const near = jpegNearBaseline(candidate.metrics, baseline.metrics)
-    const worthIt = candidate.size < baseline.size * 0.98
-    state.attempts.push(attemptOf(candidate, near && worthIt))
-    if (near && worthIt) state.best = preferJpeg(state.best, { ...candidate, accepted: true })
-    else if (!near && rescue && state.encodeCount < maxEncodes) {
+    const decision = await acceptLower(options, state, candidate, baseline)
+    state.attempts.push(attemptOf(candidate, decision.accepted))
+    if (decision.accepted) state.best = preferJpeg(state.best, { ...candidate, accepted: true })
+    else if (decision.missedGate && rescue && state.encodeCount < maxEncodes) {
       const fallback = await measureCandidate(options, state, rescue)
-      const fallbackNear = jpegNearBaseline(fallback.metrics, baseline.metrics)
-      const fallbackWorth = fallback.size < baseline.size * 0.98
-      state.attempts.push(attemptOf(fallback, fallbackNear && fallbackWorth))
-      if (fallbackNear && fallbackWorth) state.best = preferJpeg(state.best, { ...fallback, accepted: true })
+      const fallbackDecision = await acceptLower(options, state, fallback, baseline)
+      state.attempts.push(attemptOf(fallback, fallbackDecision.accepted))
+      if (fallbackDecision.accepted) state.best = preferJpeg(state.best, { ...fallback, accepted: true })
     }
   }
   return finishSearch(state, analysis, qualities, started)
+}
+
+/** Fast metrics screen the candidate. A keeper is checked again on every pixel. */
+async function acceptLower(options, state, candidate, baseline) {
+  const worthIt = candidate.size < baseline.size * 0.98
+  const fastNear = jpegNearBaseline(candidate.metrics, baseline.metrics)
+  if (!fastNear) return { accepted: false, missedGate: true }
+  if (!worthIt) return { accepted: false, missedGate: false }
+  const compareStart = performance.now()
+  const full = await options.compare(options.pixels, candidate.decoded, options.width, options.height, false)
+  state.compareMs += performance.now() - compareStart
+  candidate.metrics = full
+  const accepted = jpegNearBaseline(full, baseline.metrics)
+  return { accepted, missedGate: !accepted }
 }
 
 async function measureCandidate(options, state, quality) {
@@ -186,10 +198,11 @@ async function measureCandidate(options, state, quality) {
   const compareStart = performance.now()
   const metrics = await options.compare(options.pixels, decoded, options.width, options.height, true)
   state.compareMs += performance.now() - compareStart
-  return { quality, size: encoded.size, bytes: encoded.bytes, metrics, encodeMs }
+  return { quality, size: encoded.size, bytes: encoded.bytes, metrics, encodeMs, decoded }
 }
 
 function finishSearch(state, analysis, qualities, started) {
+  if (state.best) delete state.best.decoded
   return {
     output: state.best,
     analysis,

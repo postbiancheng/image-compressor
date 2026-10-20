@@ -71,6 +71,24 @@ async function runSearch({
   const timedOut = () => performance.now() - started > budgetMs
   const analysis = await analyze(pixels, width, height)
   const plan = await planFor(analysis, extreme, revision)
+  if (plan.preferLossless) {
+    return {
+      output: null,
+      analysis,
+      plan,
+      attempts: [],
+      quantizeCount: 0,
+      oxipngCount: 0,
+      quantizeMs: 0,
+      compareMs: 0,
+      oxipngMs: 0,
+      skippedHigher: 0,
+      timedOut: false,
+      qualityStatus: 'lossless',
+      totalMs: performance.now() - started,
+      revision,
+    }
+  }
   const attempts = []
   const qualified = []
   const quantizeCache = new Map()
@@ -237,9 +255,13 @@ async function runSearch({
       blockMaeMax: metrics.blockMaeMax ?? null,
       blockHotRatio: metrics.blockHotRatio ?? null,
     })
-    const encoded = await optimiseOnce(256, plan.oxipngLevel, quantized)
-    qualityStatus = accepted ? 'ok' : 'unqualified'
-    best = { size: encoded.size, bytes: encoded.bytes, metrics, colors: 256, encodeMs: 0, accepted }
+    if (accepted) {
+      const encoded = await optimiseOnce(256, plan.oxipngLevel, quantized)
+      qualityStatus = 'ok'
+      best = { size: encoded.size, bytes: encoded.bytes, metrics, colors: 256, encodeMs: 0, accepted: true }
+    } else {
+      qualityStatus = 'unqualified'
+    }
   }
   if (timedOutFlag && !best) qualityStatus = 'timeout'
 

@@ -61,9 +61,28 @@ test('nothing that passes the gates is reported as accepted', async () => {
       return { size: 10, bytes: new Uint8Array(10) }
     },
   })
-  assert.equal(qualityAccepts(result.output.metrics), false)
-  assert.equal(result.output.accepted, false)
+  assert.equal(result.output, null)
   assert.equal(result.qualityStatus, 'unqualified')
-  assert.equal(result.output.colors, 256)
-  assert.equal(optimiseCalls, 1)
+  assert.equal(optimiseCalls, 0)
+})
+
+test('preferLossless skips palette quantization', async () => {
+  let quantizeCalls = 0
+  const result = await searchPngCandidates({
+    pixels: new Uint8Array(16),
+    width: 2,
+    height: 2,
+    analyze: async () => ({ colorEntropy: 7, semiTransparentRatio: 0 }),
+    planFor: async () => ({ colors: [256], dither: 0.5, fastLevel: 1, oxipngLevel: 2, maxFinalists: 2, preferLossless: true }),
+    compare: async () => metrics({}),
+    quantize: async () => {
+      quantizeCalls += 1
+      return new Uint8Array(16)
+    },
+    optimise: async () => ({ size: 10, bytes: new Uint8Array(10) }),
+  })
+  assert.equal(quantizeCalls, 0)
+  assert.equal(result.output, null)
+  assert.equal(result.qualityStatus, 'lossless')
+  assert.equal(result.plan.preferLossless, true)
 })
