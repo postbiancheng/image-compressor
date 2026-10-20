@@ -1,0 +1,38 @@
+{
+  "photo.png": {
+    "sha256": "213f03aba019212502b11dd67f5557a1199f26b69017c129056067ff44487316",
+    "bytes": 15313
+  },
+  "flat.png": {
+    "sha256": "9a8c6e3aeddfaded17c1a8785222bd94c9f680d5f70cf49dab99737b96f98751",
+    "bytes": 437
+  },
+  "alpha.png": {
+    "sha256": "6c75f6e2fd9a78af0a3c031e9651a21e14d8cfc0ba1e75e408209187be1cf28d",
+    "bytes": 334
+  },
+  "hq.jpg": {
+    "sha256": "544a691bdd3bcbaeb923110d1a00f9ea1ac5c7a86f831fcb2d316093f2428172",
+    "bytes": 2536
+  },
+  "graphic.webp": {
+    "sha256": "2aa62fb725d2f6717c9be637b9057f15dcbca8e20bae33b08e15094e95dcae76",
+    "bytes": 2086
+  },
+  "icon.svg": {
+    "sha256": "c144b2f586c139614163c1bb68e16323f1efd20c1998976e2d7bc21528e9f34c",
+    "bytes": 293
+  },
+  "anim.jpg": {
+    "sha256": "049dd30f030f7ffd4d48468212d849351f795004412a2d088aaaa2e5ec206aea",
+    "bytes": 415
+  },
+  "dup.png": {
+    "sha256": "68ccbfb39e89761179d0f405a45fdbebbe46e10634519f055d89aca103e79a7f",
+    "bytes": 120
+  },
+  "dup-2.png": {
+    "sha256": "cd5f79f86d270c87c5b3423775f2b6ece22a410e589e87ddb2ca4339efdc349c",
+    "bytes": 117
+  }
+}

@@ -11,6 +11,21 @@ test('codec sync copies static files from node_modules', async () => {
   assert.match(source, /public\/codecs\/mozjpeg\/mozjpeg_enc\.wasm/)
 })
 
+test('the png worker keeps codec bundles from replacing its message handler', async () => {
+  const source = await readFile(new URL('../public/codecs/png/png-worker.js', import.meta.url), 'utf8')
+  assert.match(source, /Object\.defineProperty\(self, 'onmessage'/)
+  assert.match(source, /addEventListener\('message'/)
+  assert.match(source, /\.\/index\.mjs/)
+})
+
+test('the qingya worker loads the local wasm glue', async () => {
+  const source = await readFile(new URL('../public/codecs/qingya-worker.js', import.meta.url), 'utf8')
+  assert.match(source, /\.\.\/qingya-core\/qingya_core\.js/)
+  assert.match(source, /analyzeImage/)
+  assert.match(source, /compareImages/)
+  assert.match(source, /pngStrategy/)
+})
+
 test('the encoder worker loads static codec modules', async () => {
   const source = await readFile(new URL('../public/codecs/encoder-worker.js', import.meta.url), 'utf8')
   assert.match(source, /\.\/mozjpeg\/mozjpeg_enc\.js/)

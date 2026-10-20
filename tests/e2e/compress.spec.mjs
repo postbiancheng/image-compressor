@@ -1,10 +1,16 @@
-import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import JSZip from 'jszip'
+import { noisyPng } from './raw-png.mjs'
 
-const fixtures = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
+const here = dirname(fileURLToPath(import.meta.url))
+const fixtures = join(here, 'fixtures')
+const golden = JSON.parse(readFileSync(join(here, 'standard-sha256.json'), 'utf8'))
+const bigPngPath = join(tmpdir(), 'qingya-responsive.png')
 
 const batch = [
   { path: 'photo.png', label: 'photo.png', out: 'photo.png', kind: 'png', shrink: 0.1 },
@@ -139,6 +145,10 @@ async function clickDownload(page, locator) {
   return { name: download.suggestedFilename(), bytes, type: created.at(-1)?.type || '' }
 }
 
+test.beforeAll(() => {
+  writeFileSync(bigPngPath, noisyPng())
+})
+
 test.beforeEach(async ({ page }) => {
   page.__problems = await installHooks(page)
   await page.goto('/')
@@ -189,6 +199,8 @@ test('standard mode compresses the fixture set and downloads a single file plus 
     const item = originals[index]
     const entry = await zip.files[item.out].async('nodebuffer')
     const kind = sniff(entry)
+    expect(createHash('sha256').update(entry).digest('hex'), item.out).toBe(golden[item.out].sha256)
+    expect(entry.length, item.out).toBe(golden[item.out].bytes)
     expect(kind, item.out).toBe(item.kind)
     expect(extensionOf(item.out)).toBe(expectedExtension(item.kind))
     expect(entry.length).toBeGreaterThan(0)
@@ -240,4 +252,57 @@ test('custom quality does not leak back into standard mode', async ({ page }) =>
   expect(again.bytes.equals(standard.bytes)).toBe(true)
   expect(again.type).toBe('image/jpeg')
   expect(again.name).toBe('hq.jpg')
+})
+
+test('a large PNG keeps the main thread responsive', async ({ page }) => {
+  await page.locator('input.native-picker').setInputFiles(bigPngPath)
+  await expect(page.locator('article.file-row')).toHaveCount(1)
+  await page.evaluate(() => {
+    window.__maxGap = 0
+    window.__longTasks = []
+    window.__lastFrame = performance.now()
+    const tick = (now) => {
+      const gap = now - window.__lastFrame
+      window.__lastFrame = now
+      if (gap > window.__maxGap) window.__maxGap = gap
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+    const observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) window.__longTasks.push(entry.duration)
+    })
+    observer.observe({ type: 'longtask', buffered: false })
+  })
+  await compress(page)
+  const stats = await page.evaluate(() => ({
+    maxGap: window.__maxGap,
+    maxLong: window.__longTasks.reduce((max, value) => Math.max(max, value), 0),
+    longTasks: window.__longTasks.map((value) => Math.round(value)),
+  }))
+  console.log(`responsive maxGap=${Math.round(stats.maxGap)} maxLong=${Math.round(stats.maxLong)} longTasks=${stats.longTasks.join(',')}`)
+  expect(stats.maxGap).toBeLessThan(1000)
+  expect(stats.maxLong).toBeLessThan(1000)
+})
+
+test('one file can be cancelled without failing the rest of the batch', async ({ page }) => {
+  await page.locator('input.native-picker').setInputFiles([bigPngPath, join(fixtures, 'icon.svg')])
+  await expect(page.locator('article.file-row')).toHaveCount(2)
+  await page.getByRole('button', { name: '开始压缩' }).click()
+  await page.locator('article.file-row').first().getByTitle('取消').click()
+  await expect(page.locator('article.file-row').first().locator('.cancelled')).toHaveText('已取消')
+  await expect(page.locator('article.file-row').nth(1).locator('.result-meta strong')).not.toHaveText('—')
+  await expect(page.getByRole('button', { name: '开始压缩' })).toBeEnabled()
+  await expect(page.locator('.file-meta .error')).toHaveCount(0)
+  await expect(page.locator('.summary')).toContainText('已完成 1 张')
+})
+
+test('cancel-all stops the current file and skips the rest', async ({ page }) => {
+  await page.locator('input.native-picker').setInputFiles([bigPngPath, join(fixtures, 'icon.svg')])
+  await expect(page.locator('article.file-row')).toHaveCount(2)
+  await page.getByRole('button', { name: '开始压缩' }).click()
+  await page.getByRole('button', { name: '全部取消' }).click()
+  await expect(page.locator('.file-meta .cancelled')).toHaveCount(2)
+  await expect(page.locator('.file-meta .error')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '开始压缩' })).toBeEnabled()
+  await expect(page.locator('.summary')).toHaveCount(0)
 })

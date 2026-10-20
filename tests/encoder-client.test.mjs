@@ -77,22 +77,49 @@ test('a missing fallback encoder keeps the worker error', async () => {
   await assert.rejects(pending, /编码失败/)
 })
 
-test('an encode timeout terminates the worker', async () => {
+test('an encode timeout terminates the worker and does not encode on the main thread', async () => {
   const workers = []
   let timer
+  let loads = 0
   const client = createEncoderClient({
     createWorker() {
       const worker = fakeWorker()
       workers.push(worker)
       return worker
     },
-    loadWasmModule: async () => ({}),
+    loadWasmModule: async () => { loads += 1; return { encode: () => new Uint8Array([9]) } },
     scheduleTimeout(fn) { timer = fn; return 1 },
     clearScheduledTimeout() {},
   })
-  const pending = client.encodeOffThread('mozjpeg', { data: new Uint8Array(4), width: 1, height: 1 }, {})
+  const pending = client.wasmBlob('mozjpeg', { data: new Uint8Array(4), width: 1, height: 1 }, {}, 'image/jpeg')
   const assertion = assert.rejects(pending, /编码超时/)
   timer()
+  await assertion
+  assert.equal(workers[0].terminated, true)
+  assert.equal(loads, 0)
+  assert.equal(workers.length, 1)
+
+  const again = client.encodeOffThread('mozjpeg', { data: new Uint8Array(4), width: 1, height: 1 }, {})
+  assert.equal(workers.length, 2)
+  assert.equal(workers[1].terminated, false)
+  workers[1].onmessage({ data: { id: workers[1].posted.message.id, bytes: new Uint8Array([1]) } })
+  assert.equal((await again).length, 1)
+})
+
+test('cancelling an encode terminates the worker', async () => {
+  const workers = []
+  const client = createEncoderClient({
+    createWorker() {
+      const worker = fakeWorker()
+      workers.push(worker)
+      return worker
+    },
+    loadWasmModule: async () => { throw new Error('fallback should not run') },
+  })
+  const signal = new AbortController()
+  const pending = client.encodeOffThread('webp', { data: new Uint8Array(4), width: 1, height: 1 }, {}, signal.signal)
+  const assertion = assert.rejects(pending, (error) => error.name === 'AbortError')
+  signal.abort()
   await assertion
   assert.equal(workers[0].terminated, true)
 })
