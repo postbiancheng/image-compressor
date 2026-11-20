@@ -249,7 +249,7 @@ export async function compressFile(file, report, readSettings, io) {
       const custom = readSettings()
       result = await io.wasmBlob('avif', { data, width, height }, avifOptionsForMode(custom.mode, 50, custom.avifCustom), outputType, io.signal)
     }
-  } else {
+  } else if (!result) {
     result = await io.canvasBlob(canvas, outputType, outputType === 'image/png' ? undefined : qualityValue)
   }
   try {

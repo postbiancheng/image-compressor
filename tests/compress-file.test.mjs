@@ -196,6 +196,25 @@ test('PNG smart lossless uses the planned oxipng level', async () => {
   assert.equal(env.reports.includes('正在无损压缩 PNG'), true)
 })
 
+test('an accepted PNG smart result is not overwritten by a canvas export', async () => {
+  const smartBytes = new Blob([new Uint8Array(12)])
+  const env = harness({
+    state: { target: 'png' },
+    io: {
+      corePlan: async () => ({ preferLossless: false, oxipngLevel: 2, colors: [16], dither: 1, fastLevel: 1, maxFinalists: 1 }),
+      coreCompare: async () => ({ ssim: 0.99, mae: 1, edgeError: 2, blockMaeMax: 1, blockHotRatio: 0, alphaError: null, alphaEdgeError: 0 }),
+      pngCodecPromise: Promise.resolve({
+        quantizePng: async () => new Uint8Array(16),
+        optimisePng: async () => smartBytes,
+        encodePng: async () => { throw new Error('encode should not run') },
+      }),
+    },
+  })
+  const output = await env.run(fileOf('a.png', 100, 'image/png'))
+  assert.equal(output, smartBytes)
+  assert.equal(env.pngCalls.some((call) => call[0] === 'canvas'), false)
+})
+
 test('a PNG timeout or cancellation does not continue with another encode', async () => {
   const timedOut = harness({
     state: { target: 'png' },

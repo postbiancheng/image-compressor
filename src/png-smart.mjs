@@ -10,6 +10,18 @@ export function qualityAccepts(metrics) {
   return true
 }
 
+/**
+ * Last-resort 256-color palette. The strict MAE ≤ 2 gate rejects a textured
+ * illustration the product should keep: the accepted sample is 238 colors at
+ * MAE 2.93. Smaller palettes still use the strict gate.
+ */
+export function highColorAccepts(metrics) {
+  if (!metrics || metrics.mae > 3 || metrics.edgeError > 12) return false
+  if (metrics.alphaError != null && metrics.alphaError > 1) return false
+  if (metrics.alphaEdgeError > 8) return false
+  return true
+}
+
 export function preferCandidate(current, next) {
   if (!current) return next
   const ratio = next.size / current.size
@@ -240,7 +252,7 @@ async function runSearch({
     const compareStart = performance.now()
     const metrics = await compare(pixels, quantized, width, height, false)
     compareMs += performance.now() - compareStart
-    const accepted = qualityAccepts(metrics)
+    const accepted = qualityAccepts(metrics) || highColorAccepts(metrics)
     attempts.push({
       colors: 256,
       accepted,
