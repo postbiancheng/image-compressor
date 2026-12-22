@@ -4,12 +4,12 @@
     "bytes": 15313
   },
   "flat.png": {
-    "sha256": "9a8c6e3aeddfaded17c1a8785222bd94c9f680d5f70cf49dab99737b96f98751",
-    "bytes": 437
+    "sha256": "47e854eda965086bc479afa025ccd130fc0032b673245ed9a00ca9f7354ca220",
+    "bytes": 119
   },
   "alpha.png": {
-    "sha256": "6c75f6e2fd9a78af0a3c031e9651a21e14d8cfc0ba1e75e408209187be1cf28d",
-    "bytes": 334
+    "sha256": "f6ec082b492298c601a26c7ddacf6a04bb007c4cfbff2d10b9cd67d569da4ec0",
+    "bytes": 111
   },
   "hq.jpg": {
     "sha256": "544a691bdd3bcbaeb923110d1a00f9ea1ac5c7a86f831fcb2d316093f2428172",
@@ -28,11 +28,11 @@
     "bytes": 415
   },
   "dup.png": {
-    "sha256": "68ccbfb39e89761179d0f405a45fdbebbe46e10634519f055d89aca103e79a7f",
-    "bytes": 120
+    "sha256": "e2a5229680d1809610ddf796ef7ac771e76a5d2578da496da12ae770fab72f4a",
+    "bytes": 79
   },
   "dup-2.png": {
-    "sha256": "cd5f79f86d270c87c5b3423775f2b6ece22a410e589e87ddb2ca4339efdc349c",
-    "bytes": 117
+    "sha256": "266709d7ec06603d2ac230e273cdac7b455433e013ece12a409dd571a0822b36",
+    "bytes": 79
   }
 }
