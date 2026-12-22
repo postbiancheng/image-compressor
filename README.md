@@ -2,6 +2,8 @@
 
 浏览器本地图片压缩工具。标准模式对 JPEG、WebP、PNG 使用已测过的智能压缩；自定义模式仍走界面上的质量和编码器参数。AVIF 智能压缩、分步缩放、压缩建议默认关闭。
 
+本仓库采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)。
+
 ## 本地运行
 
 ```bash
@@ -79,3 +81,7 @@ PNG 的调色板量化（ImageQuant）、无损优化（OxiPNG），以及 qingy
 ## 验收文档
 
 阶段报告和基准结果在 `docs/`：`phase-2.1`、`phase-3a`、`phase-3a.1`、`phase-3b`。
+
+## 协议
+
+见根目录 [`LICENSE`](LICENSE)。第三方编码器和依赖仍按其各自协议分发。
