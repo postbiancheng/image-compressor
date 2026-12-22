@@ -1,7 +1,7 @@
 {
   "photo.png": {
-    "sha256": "213f03aba019212502b11dd67f5557a1199f26b69017c129056067ff44487316",
-    "bytes": 15313
+    "sha256": "363374c3fdf2b03d1cf27079c2b9ce4b05ed8609257a7d6255df84813ac67c4b",
+    "bytes": 5613
   },
   "flat.png": {
     "sha256": "47e854eda965086bc479afa025ccd130fc0032b673245ed9a00ca9f7354ca220",
@@ -16,8 +16,8 @@
     "bytes": 2536
   },
   "graphic.webp": {
-    "sha256": "2aa62fb725d2f6717c9be637b9057f15dcbca8e20bae33b08e15094e95dcae76",
-    "bytes": 2086
+    "sha256": "1ae8f89bce2f5a1c9e6e7aa2aeba1147226a2a709ab4a0bd3b852eb2843a299d",
+    "bytes": 2024
   },
   "icon.svg": {
     "sha256": "c144b2f586c139614163c1bb68e16323f1efd20c1998976e2d7bc21528e9f34c",

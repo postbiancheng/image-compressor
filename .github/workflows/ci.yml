@@ -55,6 +55,9 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: SDK build
+        run: npm run codecs:sync && npm run build:sdk
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 

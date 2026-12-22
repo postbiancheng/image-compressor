@@ -159,14 +159,14 @@ test.afterEach(async ({ page }) => {
   expect(page.__problems, page.__problems.join('\n')).toEqual([])
 })
 
-test('standard mode compresses the fixture set and downloads a single file plus a ZIP', async ({ page }) => {
+test('smart mode compresses the fixture set and downloads a single file plus a ZIP', async ({ page }) => {
   const originals = batch.map((item) => ({
     ...item,
     bytes: readFileSync(join(fixtures, item.path)),
   }))
   await page.locator('input.native-picker').setInputFiles(originals.map((item) => join(fixtures, item.path)))
   await expect(page.locator('article.file-row')).toHaveCount(originals.length)
-  await expect(page.getByRole('checkbox', { name: '自定义' })).not.toBeChecked()
+  await expect(page.getByRole('radio', { name: '智能压缩' })).toBeChecked()
 
   await compress(page)
   await expect(page.locator('.summary')).toContainText(`已完成 ${originals.length} 张`)
@@ -220,19 +220,18 @@ test('standard mode compresses the fixture set and downloads a single file plus 
   await expect(page.locator('.summary strong')).toHaveText(summary)
 })
 
-test('custom quality does not leak back into standard mode', async ({ page }) => {
+test('custom quality does not leak back into smart mode', async ({ page }) => {
   await page.locator('input.native-picker').setInputFiles(join(fixtures, 'hq.jpg'))
   await expect(page.locator('article.file-row')).toHaveCount(1)
   await compress(page)
   await expect(page.getByRole('button', { name: '下载图片' })).toBeEnabled()
   const rowDownload = page.locator('article.file-row').getByTitle('下载')
-  const standard = await clickDownload(page, rowDownload)
-  expect(sniff(standard.bytes)).toBe('jpeg')
-  expect(standard.type).toBe('image/jpeg')
+  const smart = await clickDownload(page, rowDownload)
+  expect(sniff(smart.bytes)).toBe('jpeg')
+  expect(smart.type).toBe('image/jpeg')
 
-  const customToggle = page.locator('label.custom-compression-toggle')
-  await customToggle.click()
-  await expect(customToggle.locator('input')).toBeChecked()
+  await page.locator('.scheme-radios').getByText('自定义', { exact: true }).click()
+  await expect(page.getByRole('radio', { name: '自定义' })).toBeChecked()
   const slider = page.locator('.quality-slider [role="slider"]').first()
   await slider.focus()
   await slider.press('Home')
@@ -241,17 +240,32 @@ test('custom quality does not leak back into standard mode', async ({ page }) =>
   await compress(page)
   const custom = await clickDownload(page, rowDownload)
   expect(sniff(custom.bytes)).toBe('jpeg')
-  expect(custom.bytes.equals(standard.bytes)).toBe(false)
-  expect(custom.bytes.length).toBeLessThan(standard.bytes.length)
+  expect(custom.bytes.equals(smart.bytes)).toBe(false)
+  expect(custom.bytes.length).toBeLessThan(smart.bytes.length)
 
-  await customToggle.click()
-  await expect(customToggle.locator('input')).not.toBeChecked()
+  await page.locator('.scheme-radios').getByText('智能压缩', { exact: true }).click()
+  await expect(page.getByRole('radio', { name: '智能压缩' })).toBeChecked()
   await expect(page.locator('.custom-settings-inline')).toHaveCount(0)
   await compress(page)
   const again = await clickDownload(page, rowDownload)
-  expect(again.bytes.equals(standard.bytes)).toBe(true)
+  expect(again.bytes.equals(smart.bytes)).toBe(true)
   expect(again.type).toBe('image/jpeg')
   expect(again.name).toBe('hq.jpg')
+})
+
+test('level 5 compresses a JPEG smaller than level 1', async ({ page }) => {
+  await page.locator('input.native-picker').setInputFiles(join(fixtures, 'hq.jpg'))
+  await page.locator('.scheme-radios').getByText('档位', { exact: true }).click()
+  await page.locator('.level-chip').filter({ hasText: '保真' }).click()
+  await compress(page)
+  const rowDownload = page.locator('article.file-row').getByTitle('下载')
+  const fine = await clickDownload(page, rowDownload)
+  await page.locator('.level-chip').filter({ hasText: '极限' }).click()
+  await compress(page)
+  const tiny = await clickDownload(page, rowDownload)
+  expect(sniff(fine.bytes)).toBe('jpeg')
+  expect(sniff(tiny.bytes)).toBe('jpeg')
+  expect(tiny.bytes.length).toBeLessThan(fine.bytes.length)
 })
 
 test('a large PNG keeps the main thread responsive', async ({ page }) => {

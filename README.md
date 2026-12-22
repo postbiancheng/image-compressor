@@ -1,6 +1,6 @@
 # 轻压（image-compressor）
 
-浏览器本地图片压缩工具。标准模式对 JPEG、WebP、PNG 使用已测过的智能压缩；自定义模式仍走界面上的质量和编码器参数。AVIF 智能压缩、分步缩放、压缩建议默认关闭。
+浏览器本地图片压缩工具。默认智能压缩会对 JPEG、WebP、PNG 搜索更小但仍过画质门槛的结果；另外提供五级压缩档位和自定义参数。AVIF 智能压缩、分步缩放、压缩建议默认关闭。
 
 本仓库采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)。
 
@@ -16,7 +16,40 @@ npm run dev
 ```bash
 npm run build    # 产出 dist/
 npm run preview  # 预览构建结果
+npm run build:sdk  # 产出 dist-sdk/，给其他项目调用
 ```
+
+## 给其他项目用
+
+核心压缩能力封装在浏览器 SDK 里。页面本身也走同一套 `createCompressor`。
+
+```bash
+npm run codecs:sync
+npm run build:sdk
+```
+
+把整个 `dist-sdk/` 放到宿主项目能访问的静态目录，例如 `/vendor/qingya/`。这个目录里必须同时有 `qingya.mjs`、`codecs/`、`qingya-core/` 和 `heic-to.js`。Worker、WASM 和 HEIC 解码器都按这个目录解析，宿主页面和这些文件需要同源。
+
+```js
+import { createCompressor } from '/vendor/qingya/qingya.mjs'
+
+const compressor = createCompressor({
+  assetBase: '/vendor/qingya/',
+})
+
+const result = await compressor.compress(file, {
+  mode: 'smart',      // smart | level | custom
+  level: 3,           // 档位模式用 1 到 5
+  format: 'original', // original | jpg | png | webp | avif | svg
+})
+
+// result.blob, result.name, result.size, result.keptOriginal, result.notice
+compressor.dispose()
+```
+
+也可以一次压多张：`await compressor.compressAll(files, { mode: 'level', level: 4 })`。自定义模式再传入 `quality`、`pngColors`、`jpeg`、`webp`、`avif` 等参数。取消用 `signal`，进度用 `onProgress(label, fraction)`。
+
+本仓库源码也可以直接引用 `src/sdk/index.mjs`。这时默认从当前页面目录找 `codecs/` 和 `qingya-core/`。第三方编码器和依赖仍按其各自协议分发。
 
 ## Docker
 
@@ -30,18 +63,18 @@ docker compose up -d --build
 
 ## 智能压缩开关
 
-见 `src/qingya-features.js`：
+见 `src/qingya-features.mjs`：
 
 | 开关 | 默认 | 作用 |
 | --- | --- | --- |
-| `jpegOptimizer` | 开 | 标准模式：MozJPEG 基线质量 85，再试预测质量 |
-| `webpOptimizer` | 开 | 标准模式：WebP 基线质量 85，再试预测质量 |
-| `pngOptimizer` | 开 | 标准模式：按特征搜调色板 |
+| `jpegOptimizer` | 开 | 智能压缩：MozJPEG 基线质量 85，再试预测质量；预测通过后再向下探一档 |
+| `webpOptimizer` | 开 | 智能压缩：WebP 基线质量 85、method 5，再试预测质量 |
+| `pngOptimizer` | 开 | 智能压缩：按特征搜调色板；照片类 PNG 会再试高色彩调色板 |
 | `avifOptimizer` | 关 | 测过收益很小、耗时长 |
 | `imageResizer` | 关 | 分步缩放相对一次缩放无画质收益 |
 | `compressionAdvisor` | 关 | 只读建议，界面不显示 |
 
-自定义勾选后不走上述三条搜索。
+档位 1 到 5 使用固定的 JPEG 和 WebP 质量。1 档 PNG 只做无损压缩；2 到 5 档 PNG 在各自色数上限内搜索，并保留更小且过画质门槛的结果。自定义模式仍按界面上的质量、颜色和编码器，不走上述三条搜索。
 
 ## Rust 核心
 
@@ -72,7 +105,7 @@ npm run core:test
 npm run test:e2e
 ```
 
-`npm run test:e2e` 先执行 `npm run build`，再用 Playwright 以 Chromium headless 打开 `vite preview` 的生产构建。样图在 `tests/e2e/fixtures/`，用 `npm run fixtures:e2e` 确定性重新生成。标准模式样图的输出字节和 `tests/e2e/standard-sha256.json` 比对。
+`npm run test:e2e` 先执行 `npm run build`，再用 Playwright 以 Chromium headless 打开 `vite preview` 的生产构建。样图在 `tests/e2e/fixtures/`，用 `npm run fixtures:e2e` 确定性重新生成。智能压缩样图的输出字节和 `tests/e2e/standard-sha256.json` 比对。
 
 单帧 GIF 仍按第一帧输出 JPG。多帧样图 `motion.gif` 会提示「动图只保留了第一帧」，并可以改留原 GIF；输出不是动画 WebP。仓库里的 WebP 编码器只有静图接口，没有再加一套动画编码器。没有附带可解码的 HEIC 样张。端到端测试用一份非法的 `.heic` 检查失败提示：浏览器解不了时，说明请改用 Safari，或先在相册里导出 JPG。Safari 若能自己解码，会直接用浏览器的位图，不再走页面里的 HEIC 解码器。
 

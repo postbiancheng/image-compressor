@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-sdk/
 offline/
 standalone/
 rust-core/target/
@@ -8,6 +9,7 @@ rust-core/target/
 .env
 .env.*
 public/samples/
+.corpus/
 轻压-双击离线版.html
 .vite/
 *.local

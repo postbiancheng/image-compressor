@@ -1,11 +1,11 @@
 import { searchLossyCandidates } from './lossy-smart.mjs'
 
-export function webpEncodeOptions(quality) {
+export function webpEncodeOptions(quality, method = 4) {
   return {
     quality,
     target_size: 0,
     target_PSNR: 0,
-    method: 4,
+    method,
     sns_strength: 50,
     filter_strength: 60,
     filter_sharpness: 0,
@@ -44,5 +44,5 @@ export function webpNearBaseline(candidate, baseline) {
 }
 
 export function searchWebpCandidates(options) {
-  return searchLossyCandidates({ ...options, nearBaseline: webpNearBaseline })
+  return searchLossyCandidates({ ...options, nearBaseline: webpNearBaseline, minQuality: 70 })
 }

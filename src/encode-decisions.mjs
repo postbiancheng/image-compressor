@@ -10,7 +10,8 @@ export function outputMime(targetOutput) {
 }
 
 export function qualityScale(mode, quality) {
-  return mode === 'custom' ? quality / 100 : 0.85
+  if (mode === 'custom' || mode === 'level') return quality / 100
+  return 0.85
 }
 
 export function paletteMeanChannelError(pixels, output) {

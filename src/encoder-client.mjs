@@ -43,5 +43,5 @@ export function createEncoderClient({
     }
   }
 
-  return { encodeOffThread, wasmBlob }
+  return { encodeOffThread, wasmBlob, terminate: jobs.terminate }
 }

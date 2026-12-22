@@ -3,9 +3,14 @@
   "version": "1.0.0",
   "description": "",
   "private": true,
+  "exports": {
+    ".": "./src/sdk/index.mjs",
+    "./sdk": "./src/sdk/index.mjs"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:sdk": "node scripts/build-sdk.mjs",
     "preview": "vite preview",
     "test:e2e": "npm run build && playwright test",
     "fixtures:e2e": "node scripts/generate-e2e-fixtures.mjs",

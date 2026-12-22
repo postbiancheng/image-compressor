@@ -107,6 +107,26 @@ test('a fast-only pass is rejected when the full compare fails', async () => {
   assert.deepEqual(result.attempts.map((item) => item.accepted), [true, false])
 })
 
+test('smart search can probe one step below a passing prediction', async () => {
+  const encoded = []
+  const result = await searchJpegCandidates({
+    pixels: new Uint8Array(16),
+    width: 2,
+    height: 2,
+    probeLower: true,
+    analyze: async () => ({}),
+    planFor: async () => ({ qualities: [85, 80, 82] }),
+    compare: async (_pixels, decoded) => decoded,
+    encode: async (quality) => {
+      encoded.push(quality)
+      return { size: quality === 85 ? 1000 : quality === 80 ? 800 : 700, bytes: metrics(6.3, 0.992, 1.05) }
+    },
+    decode: async (bytes) => bytes,
+  })
+  assert.deepEqual(encoded, [85, 80, 75])
+  assert.equal(result.output.quality, 75)
+})
+
 test('Q85 stays selected when the lower quality fails the gate, and encodes stop at three', async () => {
   const encoded = []
   const result = await searchJpegCandidates({

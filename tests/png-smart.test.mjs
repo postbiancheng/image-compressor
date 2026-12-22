@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { highColorAccepts, preferCandidate, qualityAccepts, searchPngCandidates, shouldSkipHigherColor } from '../src/png-smart.mjs'
+import { highColorAccepts, photoAccepts, preferCandidate, qualityAccepts, searchPhotoPalette, searchPngCandidates, shouldSkipHigherColor } from '../src/png-smart.mjs'
 
 const metrics = (overrides) => ({
   mae: 1,
@@ -88,6 +88,23 @@ test('a 256-color result near the accepted illustration is kept', async () => {
   assert.equal(result.output.colors, 256)
   assert.equal(result.output.accepted, true)
   assert.equal(result.qualityStatus, 'ok')
+})
+
+test('a photographic palette can pass the photo gate', async () => {
+  assert.equal(photoAccepts(metrics({ mae: 6.5, edgeError: 10 })), true)
+  assert.equal(photoAccepts(metrics({ mae: 7.4, edgeError: 10 })), false)
+  assert.equal(photoAccepts(metrics({ mae: 4, edgeError: 7, alphaEdgeError: 12.4 })), true)
+  assert.equal(photoAccepts(metrics({ mae: 4, edgeError: 7, alphaEdgeError: 14.2 })), false)
+  const result = await searchPhotoPalette({
+    pixels: new Uint8Array(16),
+    width: 2,
+    height: 2,
+    quantize: async () => new Uint8Array(16),
+    optimise: async (data) => ({ size: 12, bytes: data }),
+    compare: async () => metrics({ mae: 4.1, edgeError: 9 }),
+  })
+  assert.equal(result.output.accepted, true)
+  assert.equal(result.output.colors, 160)
 })
 
 test('preferLossless skips palette quantization', async () => {

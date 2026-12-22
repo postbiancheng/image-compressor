@@ -22,6 +22,51 @@ export function highColorAccepts(metrics) {
   return true
 }
 
+/**
+ * Photographic PNGs used to miss the strict palette gate and stay near the original size.
+ * A high-color dithered palette may keep a little more error than MAE 3.
+ */
+export function photoAccepts(metrics) {
+  if (!metrics || metrics.mae > 7 || metrics.edgeError > 18) return false
+  if (metrics.alphaError != null && metrics.alphaError > 1.5) return false
+  // Illustrated cutouts can keep a soft fringe. 12 was measured on a real
+  // book-cover PNG whose 256-color encode stayed readable and far smaller.
+  if (metrics.alphaEdgeError > 14) return false
+  return true
+}
+
+export async function searchPhotoPalette({
+  pixels,
+  width,
+  height,
+  dither = 1,
+  oxipngLevel = 2,
+  colors = [256, 192, 160],
+  quantize,
+  optimise,
+  compare,
+}) {
+  let best = null
+  const attempts = []
+  for (const count of colors) {
+    const quantized = await quantize(pixels, width, height, count, dither)
+    const metrics = await compare(pixels, quantized, width, height, false)
+    const accepted = photoAccepts(metrics) || (count >= 192 && highColorAccepts(metrics))
+    attempts.push({ colors: count, accepted, mae: metrics.mae, edge: metrics.edgeError })
+    if (!accepted) continue
+    const encoded = await optimise(quantized, width, height, oxipngLevel)
+    best = preferCandidate(best, {
+      size: encoded.size,
+      bytes: encoded.bytes,
+      metrics,
+      colors: count,
+      encodeMs: 0,
+      accepted: true,
+    })
+  }
+  return { output: best, attempts, qualityStatus: best ? 'ok' : 'unqualified' }
+}
+
 export function preferCandidate(current, next) {
   if (!current) return next
   const ratio = next.size / current.size

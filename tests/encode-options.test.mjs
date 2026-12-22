@@ -6,11 +6,12 @@ import { webpEncodeOptions } from '../src/webp-smart.mjs'
 
 const dirty = { progressive: false, optimize: false, trellis: false, trellisLoops: 1, method: 0, lossless: true, sharpYuv: true, quality: 12, speed: 1 }
 
-test('standard JPEG and WebP ignore the custom panel', () => {
-  assert.deepEqual(jpegOptionsForMode('standard', 85, dirty), jpegEncodeOptions(85))
-  assert.deepEqual(webpOptionsForMode('standard', 75, dirty), webpEncodeOptions(75))
-  assert.equal(avifOptionsForMode('standard', 50, dirty).quality, 50)
-  assert.equal(avifOptionsForMode('standard', 50, dirty).speed, 6)
+test('smart and level JPEG and WebP ignore the custom panel', () => {
+  assert.deepEqual(jpegOptionsForMode('smart', 85, dirty), jpegEncodeOptions(85))
+  assert.deepEqual(jpegOptionsForMode('level', 78, dirty), jpegEncodeOptions(78))
+  assert.deepEqual(webpOptionsForMode('smart', 75, dirty, 5), webpEncodeOptions(75, 5))
+  assert.equal(avifOptionsForMode('smart', 50, dirty).quality, 50)
+  assert.equal(avifOptionsForMode('level', 40, dirty).speed, 6)
 })
 
 test('custom mode keeps the panel flags', () => {

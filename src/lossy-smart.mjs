@@ -9,6 +9,8 @@ export async function searchLossyCandidates({
   width,
   height,
   maxEncodes = 3,
+  probeLower = false,
+  minQuality = 70,
   analyze,
   planFor,
   nearBaseline,
@@ -17,6 +19,7 @@ export async function searchLossyCandidates({
   decode,
 }) {
   const started = performance.now()
+  const encodeBudget = probeLower ? Math.max(maxEncodes, 4) : maxEncodes
   const analysis = await analyze(pixels, width, height)
   const plan = await planFor(analysis)
   const qualities = []
@@ -26,18 +29,26 @@ export async function searchLossyCandidates({
   if (!qualities.length) throw new Error('empty quality plan')
   const baselineQuality = qualities[0]
   const state = { encodeMs: 0, decodeMs: 0, compareMs: 0, encodeCount: 0, decodeCount: 0, attempts: [] }
-  const baseline = await measure(encode, decode, compare, pixels, width, height, state, baselineQuality, maxEncodes)
+  const baseline = await measure(encode, decode, compare, pixels, width, height, state, baselineQuality, encodeBudget)
   let best = { ...baseline, accepted: true }
   state.attempts.push(attemptOf(baseline, true))
   const predicted = qualities.find((quality) => quality !== baselineQuality)
   const rescue = qualities.find((quality) => quality !== baselineQuality && quality !== predicted && quality > predicted)
-  if (predicted && state.encodeCount < maxEncodes) {
-    const candidate = await measure(encode, decode, compare, pixels, width, height, state, predicted, maxEncodes)
+  if (predicted && state.encodeCount < encodeBudget) {
+    const candidate = await measure(encode, decode, compare, pixels, width, height, state, predicted, encodeBudget)
     const decision = await acceptLower(nearBaseline, compare, pixels, width, height, state, candidate, baseline)
     state.attempts.push(attemptOf(candidate, decision.accepted))
-    if (decision.accepted && candidate.size < best.size) best = { ...candidate, accepted: true }
-    else if (decision.missedGate && rescue && state.encodeCount < maxEncodes) {
-      const fallback = await measure(encode, decode, compare, pixels, width, height, state, rescue, maxEncodes)
+    if (decision.accepted && candidate.size < best.size) {
+      best = { ...candidate, accepted: true }
+      const extra = predicted - 5
+      if (probeLower && extra >= minQuality && extra !== predicted && state.encodeCount < encodeBudget) {
+        const lower = await measure(encode, decode, compare, pixels, width, height, state, extra, encodeBudget)
+        const lowerDecision = await acceptLower(nearBaseline, compare, pixels, width, height, state, lower, baseline)
+        state.attempts.push(attemptOf(lower, lowerDecision.accepted))
+        if (lowerDecision.accepted && lower.size < best.size) best = { ...lower, accepted: true }
+      }
+    } else if (decision.missedGate && rescue && state.encodeCount < encodeBudget) {
+      const fallback = await measure(encode, decode, compare, pixels, width, height, state, rescue, encodeBudget)
       const fallbackDecision = await acceptLower(nearBaseline, compare, pixels, width, height, state, fallback, baseline)
       state.attempts.push(attemptOf(fallback, fallbackDecision.accepted))
       if (fallbackDecision.accepted && fallback.size < best.size) best = { ...fallback, accepted: true }

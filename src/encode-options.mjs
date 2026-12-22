@@ -1,10 +1,11 @@
 import { avifEncodeOptions } from './avif-smart.mjs'
+import { usesCustomPanel } from './compression-profile.mjs'
 import { jpegEncodeOptions } from './jpeg-smart.mjs'
 import { webpEncodeOptions } from './webp-smart.mjs'
 
-/** Standard mode uses the measured encoder settings. Custom mode reads the panel. */
+/** Smart and level modes use the measured encoder settings. Custom mode reads the panel. */
 export function jpegOptionsForMode(mode, quality, custom = {}) {
-  if (mode !== 'custom') return jpegEncodeOptions(quality)
+  if (!usesCustomPanel(mode)) return jpegEncodeOptions(quality)
   const trellis = Boolean(custom.trellis)
   return {
     quality,
@@ -26,8 +27,8 @@ export function jpegOptionsForMode(mode, quality, custom = {}) {
   }
 }
 
-export function webpOptionsForMode(mode, quality, custom = {}) {
-  if (mode !== 'custom') return webpEncodeOptions(quality)
+export function webpOptionsForMode(mode, quality, custom = {}, method) {
+  if (!usesCustomPanel(mode)) return webpEncodeOptions(quality, method ?? 4)
   return {
     quality,
     target_size: 0,
@@ -60,7 +61,7 @@ export function webpOptionsForMode(mode, quality, custom = {}) {
 }
 
 export function avifOptionsForMode(mode, quality, custom = {}) {
-  if (mode !== 'custom') return avifEncodeOptions(quality)
+  if (!usesCustomPanel(mode)) return avifEncodeOptions(quality)
   return {
     quality: Number(custom.quality),
     qualityAlpha: -1,

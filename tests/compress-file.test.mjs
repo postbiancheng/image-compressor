@@ -41,7 +41,8 @@ function harness(overrides = {}) {
   }
   const state = {
     features: { ...features },
-    mode: 'standard',
+    mode: 'smart',
+    level: 3,
     target: 'jpg',
     background: '#ffffff',
     quality: 85,
@@ -94,6 +95,7 @@ function harness(overrides = {}) {
   const readSettings = () => ({
     targetOutputFor: () => state.target,
     mode: state.mode,
+    level: state.level,
     jpgBackground: state.background,
     sizeMode: state.sizeMode,
     resizeOptions: { sizeMode: state.sizeMode, maxEdge: 1920, cropRatioW: 16, cropRatioH: 9, cropWidth: 1920, cropHeight: 1080 },
@@ -122,7 +124,7 @@ function harness(overrides = {}) {
   }
 }
 
-test('standard JPEG uses the search encode and fills transparency', async () => {
+test('smart JPEG uses the search encode and fills transparency', async () => {
   const env = harness()
   const output = await env.run(fileOf('photo.jpg', 100, 'image/jpeg'))
   assert.equal(output.size, 8)
@@ -134,7 +136,7 @@ test('standard JPEG uses the search encode and fills transparency', async () => 
   assert.deepEqual(env.contexts[0].options, { alpha: true, colorSpace: 'srgb' })
   assert.equal(env.wasmCalls.length, 1)
   assert.equal(env.wasmCalls[0].name, 'mozjpeg')
-  assert.deepEqual(env.wasmCalls[0].options, jpegOptionsForMode('standard', 85))
+  assert.deepEqual(env.wasmCalls[0].options, jpegOptionsForMode('smart', 85))
   assert.equal(env.reports.includes('正在编码 JPEG 质量 85'), true)
   assert.equal(env.pngCalls.length, 0)
 })
@@ -145,7 +147,7 @@ test('a failed JPEG search falls back to fixed settings and keeps the notice', a
   })
   const output = await env.run(fileOf('photo.jpg', 100, 'image/jpeg'))
   assert.equal(output.qingyaNotice, '智能压缩不可用，已改用固定参数')
-  assert.deepEqual(env.wasmCalls[0].options, jpegOptionsForMode('standard', 85))
+  assert.deepEqual(env.wasmCalls[0].options, jpegOptionsForMode('smart', 85))
 })
 
 test('custom JPEG skips the search and reads the panel', async () => {
@@ -175,11 +177,11 @@ test('a larger HEIC re-encode is kept because the container is not JPEG', async 
   assert.notEqual(output, source)
 })
 
-test('standard WebP and fixed AVIF call the matching encoder', async () => {
+test('smart WebP and fixed AVIF call the matching encoder', async () => {
   const webp = harness({ state: { target: 'webp' } })
   await webp.run(fileOf('a.webp', 100, 'image/webp'))
   assert.equal(webp.wasmCalls[0].name, 'webp')
-  assert.deepEqual(webp.wasmCalls[0].options, webpOptionsForMode('standard', 85))
+  assert.deepEqual(webp.wasmCalls[0].options, webpOptionsForMode('smart', 85, {}, 5))
   assert.equal(webp.reports.includes('正在编码 WebP 质量 85'), true)
 
   const avif = harness({ state: { target: 'avif', mode: 'custom', avifCustom: { quality: 40, speed: 4 } } })
@@ -188,12 +190,35 @@ test('standard WebP and fixed AVIF call the matching encoder', async () => {
   assert.deepEqual(avif.wasmCalls[0].options, avifOptionsForMode('custom', 50, { quality: 40, speed: 4 }))
 })
 
-test('PNG smart lossless uses the planned oxipng level', async () => {
-  const env = harness({ state: { target: 'png' } })
+test('PNG smart photo palette is tried before lossless fallback', async () => {
+  const env = harness({
+    state: { target: 'png' },
+    io: {
+      corePlan: async () => ({ preferLossless: false, oxipngLevel: 2, colors: [256, 128, 64], dither: 1, fastLevel: 1, maxFinalists: 2 }),
+      coreCompare: async () => ({ ssim: 0.9, mae: 9, edgeError: 20, blockMaeMax: 20, blockHotRatio: 0.4, alphaError: null, alphaEdgeError: 0 }),
+    },
+  })
   const output = await env.run(fileOf('a.png', 100, 'image/png'))
   assert.equal(output.size, 4)
-  assert.deepEqual(env.pngCalls, [['optimise', 3]])
+  assert.equal(env.pngCalls.some((call) => call[0] === 'quantize'), true)
   assert.equal(env.reports.includes('正在无损压缩 PNG'), true)
+})
+
+test('an accepted photo palette is kept for a photographic PNG', async () => {
+  const photoBytes = new Blob([new Uint8Array(18)])
+  const env = harness({
+    state: { target: 'png' },
+    io: {
+      pngCodecPromise: Promise.resolve({
+        quantizePng: async () => new Uint8Array(16),
+        optimisePng: async () => photoBytes,
+        encodePng: async () => { throw new Error('encode should not run') },
+      }),
+    },
+  })
+  const output = await env.run(fileOf('a.png', 100, 'image/png'))
+  assert.equal(output, photoBytes)
+  assert.equal(env.reports.includes('正在无损压缩 PNG'), false)
 })
 
 test('an accepted PNG smart result is not overwritten by a canvas export', async () => {
@@ -260,7 +285,8 @@ test('a PNG smart failure still probes palettes and records the notice', async (
   const output = await env.run(fileOf('a.png', 100, 'image/png'))
   assert.equal(output.qingyaNotice, '智能压缩不可用，已改用固定参数')
   assert.deepEqual(env.pngCalls.filter((call) => call[0] === 'encode').map((call) => call[1]), [64, 16, 4])
-  assert.equal(output.size, 6)
+  assert.equal(env.pngCalls.some((call) => call[0] === 'optimise'), true)
+  assert.equal(output.size, 4)
 })
 
 test('custom PNGCrush keeps the original input and swallows a timeout', async () => {
@@ -283,6 +309,37 @@ test('custom PNGCrush keeps the original input and swallows a timeout', async ()
     io: { pngcrushPromise: Promise.resolve(async () => { throw new Error('PNGCrush 处理失败') }) },
   })
   await assert.rejects(failed.run(source), /PNGCrush 处理失败/)
+})
+
+test('level 5 JPEG uses the extreme quality preset', async () => {
+  const env = harness({ state: { mode: 'level', level: 5 } })
+  await env.run(fileOf('photo.jpg', 100, 'image/jpeg'))
+  assert.equal(env.wasmCalls.length, 1)
+  assert.equal(env.wasmCalls[0].options.quality, 54)
+})
+
+test('level PNG keeps the smaller of lossless and a passing palette', async () => {
+  const env = harness({
+    state: { target: 'png', mode: 'level', level: 3 },
+    io: {
+      coreCompare: async () => ({ mae: 1, edgeError: 2, alphaError: null, alphaEdgeError: 0 }),
+    },
+  })
+  env.io.pngCodecPromise = Promise.resolve({
+    quantizePng: async () => new Uint8Array(16),
+    optimisePng: async () => {
+      env.pngCalls.push(['optimise', 2])
+      return new Blob([new Uint8Array(4)])
+    },
+    encodePng: async (_image, colors) => {
+      env.pngCalls.push(['encode', colors])
+      return new Blob([new Uint8Array(colors === 192 ? 9 : 7)])
+    },
+  })
+  const output = await env.run(fileOf('a.png', 100, 'image/png'))
+  assert.deepEqual(env.pngCalls.filter((call) => call[0] === 'encode').map((call) => call[1]), [192, 128, 64, 32, 16])
+  assert.equal(env.pngCalls.some((call) => call[0] === 'optimise'), true)
+  assert.equal(output.size, 4)
 })
 
 test('custom palette PNG passes the panel colors through', async () => {

@@ -1,46 +1,71 @@
 import { codecModulePaths, pngcrushAssetUrls } from './codec-config.mjs'
+import { resolveAssetBase } from './asset-base.mjs'
 import { createCoreClient } from './core-client.mjs'
 import { createEncoderClient } from './encoder-client.mjs'
+import { ensureHeicDecoder } from './heic-loader.mjs'
 import { createPngCodecClient } from './png-codec-client.mjs'
 import { runPngcrush } from './pngcrush-client.mjs'
 
-const pageHref = () => window.location.href
+/**
+ * Browser codecs, workers, and qingya-core.
+ * Asset URLs follow assetBase so another page can host the same files.
+ */
+export function createBrowserRuntime(options = {}) {
+  const assetBase = resolveAssetBase(options.assetBase, options.pageHref)
+  const wasmModuleCache = new Map()
 
-const wasmModuleCache = new Map()
-export const loadWasmModule = async (name) => {
-  const path = codecModulePaths[name]
-  if (!path) return null
-  if (!wasmModuleCache.has(name)) {
-    const url = new URL(path, pageHref()).href
-    wasmModuleCache.set(name, import(/* @vite-ignore */ url).then((mod) => mod.default()))
+  const loadWasmModule = async (name) => {
+    const path = codecModulePaths[name]
+    if (!path) return null
+    if (!wasmModuleCache.has(name)) {
+      const url = new URL(path, assetBase).href
+      wasmModuleCache.set(name, import(/* @vite-ignore */ url).then((mod) => mod.default()))
+    }
+    return wasmModuleCache.get(name)
   }
-  return wasmModuleCache.get(name)
-}
 
-const pngcrushUrls = pngcrushAssetUrls(pageHref())
-export const pngcrushPromise = Promise.resolve((file, bruteForce, signal) => runPngcrush(file, bruteForce, {
-  Worker,
-  urls: pngcrushUrls,
-  setTimeout,
-  clearTimeout,
-  signal,
-}))
-
-export function createBrowserEncoder() {
-  return createEncoderClient({
-    createWorker: () => new Worker(new URL('codecs/encoder-worker.js', window.location.href), { type: 'module' }),
+  const encoder = createEncoderClient({
+    createWorker: () => new Worker(new URL('codecs/encoder-worker.js', assetBase), { type: 'module' }),
     loadWasmModule,
   })
+  const pngCodec = createPngCodecClient({
+    createWorker: () => new Worker(new URL('codecs/png/png-worker.js', assetBase), { type: 'module' }),
+  })
+  const core = createCoreClient({
+    createWorker: () => new Worker(new URL('codecs/qingya-worker.js', assetBase), { type: 'module' }),
+  })
+  const crushUrls = pngcrushAssetUrls(assetBase)
+  const pngcrush = (file, bruteForce, signal) => runPngcrush(file, bruteForce, {
+    Worker,
+    urls: crushUrls,
+    setTimeout,
+    clearTimeout,
+    signal,
+  })
+
+  return {
+    assetBase,
+    encoder,
+    pngCodec,
+    core,
+    pngcrushPromise: Promise.resolve(pngcrush),
+    ensureHeic: () => ensureHeicDecoder(assetBase),
+    dispose() {
+      encoder.terminate?.()
+      pngCodec.terminate?.()
+      core.terminate?.()
+    },
+  }
 }
 
-export function createBrowserPngCodec() {
-  return createPngCodecClient({
-    createWorker: () => new Worker(new URL('codecs/png/png-worker.js', window.location.href), { type: 'module' }),
-  })
+export function createBrowserEncoder(options) {
+  return createBrowserRuntime(options).encoder
 }
 
-export function createBrowserCore() {
-  return createCoreClient({
-    createWorker: () => new Worker(new URL('codecs/qingya-worker.js', window.location.href), { type: 'module' }),
-  })
+export function createBrowserPngCodec(options) {
+  return createBrowserRuntime(options).pngCodec
+}
+
+export function createBrowserCore(options) {
+  return createBrowserRuntime(options).core
 }

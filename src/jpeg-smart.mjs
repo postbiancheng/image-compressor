@@ -137,6 +137,7 @@ export async function searchJpegCandidates({
   width,
   height,
   maxEncodes = 3,
+  probeLower = false,
   analyze,
   planFor,
   compare,
@@ -144,7 +145,8 @@ export async function searchJpegCandidates({
   decode,
 }) {
   const started = performance.now()
-  const options = { pixels, width, height, analyze, planFor, compare, encode, decode }
+  const encodeBudget = probeLower ? Math.max(maxEncodes, 4) : maxEncodes
+  const options = { pixels, width, height, analyze, planFor, compare, encode, decode, maxEncodes: encodeBudget }
   const analysis = await analyze(pixels, width, height)
   const plan = await planFor(analysis)
   const qualities = orderQualities(plan)
@@ -155,12 +157,20 @@ export async function searchJpegCandidates({
   state.attempts.push(attemptOf(baseline, true))
   const predicted = qualities.find((quality) => quality !== 85)
   const rescue = qualities.find((quality) => quality !== 85 && quality !== predicted && quality > predicted)
-  if (predicted && state.encodeCount < maxEncodes) {
+  if (predicted && state.encodeCount < encodeBudget) {
     const candidate = await measureCandidate(options, state, predicted)
     const decision = await acceptLower(options, state, candidate, baseline)
     state.attempts.push(attemptOf(candidate, decision.accepted))
-    if (decision.accepted) state.best = preferJpeg(state.best, { ...candidate, accepted: true })
-    else if (decision.missedGate && rescue && state.encodeCount < maxEncodes) {
+    if (decision.accepted) {
+      state.best = preferJpeg(state.best, { ...candidate, accepted: true })
+      const extra = predicted - 5
+      if (probeLower && extra >= 70 && extra !== predicted && state.encodeCount < encodeBudget) {
+        const lower = await measureCandidate(options, state, extra)
+        const lowerDecision = await acceptLower(options, state, lower, baseline)
+        state.attempts.push(attemptOf(lower, lowerDecision.accepted))
+        if (lowerDecision.accepted) state.best = preferJpeg(state.best, { ...lower, accepted: true })
+      }
+    } else if (decision.missedGate && rescue && state.encodeCount < encodeBudget) {
       const fallback = await measureCandidate(options, state, rescue)
       const fallbackDecision = await acceptLower(options, state, fallback, baseline)
       state.attempts.push(attemptOf(fallback, fallbackDecision.accepted))

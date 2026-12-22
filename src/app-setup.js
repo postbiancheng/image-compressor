@@ -1,18 +1,16 @@
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import JSZip from 'jszip'
-import { optimize as optimizeSvg } from 'svgo/dist/svgo.browser.js'
-import { rustFeatures } from './qingya-features.js'
+import { COMPRESSION_LEVELS } from './compression-profile.mjs'
 import { savingPercent } from './batch-results.mjs'
-import { createBrowserCore, createBrowserEncoder, createBrowserPngCodec, pngcrushPromise } from './codec-runtime.mjs'
 import { isCancelledError } from './job-errors.mjs'
-import { compressFile } from './compress-file.mjs'
+import { createCompressor } from './sdk/index.mjs'
 import { batchSummaryLabel, formatBytes, formatProgress, resultChangeClass, resultChangeLabel } from './display-stats.mjs'
 import { zipEntries, triggerDownload } from './download-batch.mjs'
-import { normalizeJpgBackground, resolveTargetOutput } from './format-choice.mjs'
+import { normalizeJpgBackground } from './format-choice.mjs'
 import { acceptedAttribute, collectDroppedFiles, fileKey, filesToAdd, isGif, isHeic } from './file-intake.mjs'
 import { GIF_FIRST_FRAME_NOTICE, GIF_KEPT_NOTICE, gifDropsAnimation, inspectGif } from './gif-frames.mjs'
-import { canvasBlob, decodeEncoded, paintFrame, paletteError, readBitmap } from './image-decode.mjs'
+import { paintFrame } from './image-decode.mjs'
 import { nameFor } from './output-policy.mjs'
 import { compressionWarning } from './run-validation.mjs'
 import { sizeOptions } from './size-options.mjs'
@@ -22,13 +20,9 @@ export function setupApp() {
   const filePicker = ref(null)
   const processing = ref(false)
   const dragging = ref(false)
-  const mode = ref('standard')
-  const customCompression = computed({
-    get: () => mode.value === 'custom',
-    set: (enabled) => {
-      mode.value = enabled ? 'custom' : 'standard'
-    },
-  })
+  const mode = ref('smart')
+  const compressionLevel = ref(3)
+  const compressionLevels = COMPRESSION_LEVELS
   const formatMode = ref('original')
   const output = ref('jpg')
   const activeSettingsTab = ref('jpg')
@@ -47,7 +41,7 @@ export function setupApp() {
   })
 
   watch([formatMode, output], ([nextFormatMode, nextOutput]) => {
-    if (nextOutput === 'svg') mode.value = 'standard'
+    if (nextOutput === 'svg') mode.value = 'smart'
     if (nextFormatMode === 'specified' && nextOutput !== 'svg') activeSettingsTab.value = nextOutput
   })
 
@@ -57,7 +51,6 @@ export function setupApp() {
   function handleOutputChange(value) {
     if (value !== 'svg') activeSettingsTab.value = value
   }
-  const targetOutputFor = (file) => resolveTargetOutput(formatMode.value, output.value, file)
   const sizeMode = ref('original')
   const maxEdge = ref(1920)
   const quality = ref(85)
@@ -94,43 +87,39 @@ export function setupApp() {
   const completed = computed(() => files.value.filter((item) => item.status === 'done'))
   const saving = computed(() => savingPercent(files.value))
   const canRun = computed(() => files.value.length > 0 && !processing.value)
-  const encoder = createBrowserEncoder()
-  const pngCodec = createBrowserPngCodec()
-  const core = createBrowserCore()
+  const compressor = createCompressor({ paintFrame })
   const controllers = new Map()
   let stopBatch = false
 
-  const readSettings = () => ({
-    targetOutputFor,
+  const compressOptionsFor = (item) => ({
     mode: mode.value,
+    level: compressionLevel.value,
+    format: formatMode.value === 'original' ? 'original' : output.value,
     jpgBackground: jpgBackground.value,
     sizeMode: sizeMode.value,
-    resizeOptions: {
-      sizeMode: sizeMode.value,
-      maxEdge: maxEdge.value,
-      cropRatioW: cropRatioW.value,
-      cropRatioH: cropRatioH.value,
-      cropWidth: cropWidth.value,
-      cropHeight: cropHeight.value,
-    },
+    maxEdge: maxEdge.value,
+    cropRatioW: cropRatioW.value,
+    cropRatioH: cropRatioH.value,
+    cropWidth: cropWidth.value,
+    cropHeight: cropHeight.value,
     quality: quality.value,
-    keepGifOriginal: (file) => files.value.some((item) => item.file === file && item.animated && item.keepGif),
+    keepGifOriginal: Boolean(item?.animated && item.keepGif),
     pngColors: pngColors.value,
     pngDither: pngDither.value,
     pngEncoder: pngEncoder.value,
     extreme: extreme.value,
-    jpegCustom: {
+    jpeg: {
       progressive: jpegProgressive.value,
       optimize: jpegOptimize.value,
       trellis: jpegTrellis.value,
       trellisLoops: jpegTrellisLoops.value,
     },
-    webpCustom: {
+    webp: {
       method: webpMethod.value,
       lossless: webpLossless.value,
       sharpYuv: webpSharpYuv.value,
     },
-    avifCustom: {
+    avif: {
       quality: avifQuality.value,
       speed: avifSpeed.value,
     },
@@ -239,28 +228,6 @@ export function setupApp() {
     files.value.forEach((item) => cancelFile(item))
   }
 
-  const compress = (file, report, signal) => compressFile(file, report, readSettings, {
-    features: rustFeatures,
-    paintFrame,
-    readBitmap,
-    createCanvas: () => document.createElement('canvas'),
-    paletteError,
-    decodeEncoded,
-    canvasBlob,
-    wasmBlob: (name, imageData, options, type, fileSignal) => encoder.wasmBlob(name, imageData, options, type, fileSignal || signal),
-    pngCodecPromise: Promise.resolve(pngCodec),
-    pngcrushPromise,
-    optimizeSvg,
-    coreAnalyze: (pixels, width, height) => core.coreAnalyze(pixels, width, height, signal),
-    corePlan: (analysis, extreme) => core.corePlan(analysis, extreme, signal),
-    coreCompare: (original, candidate, width, height, fast) => core.coreCompare(original, candidate, width, height, fast, signal),
-    coreJpegPlan: (analysis) => core.coreJpegPlan(analysis, signal),
-    coreWebpPlan: (analysis) => core.coreWebpPlan(analysis, signal),
-    coreAvifPlan: (analysis) => core.coreAvifPlan(analysis, signal),
-    coreAdvise: (analysis) => core.coreAdvise(analysis, signal),
-    signal,
-  })
-
   const runCompression = async () => {
     if (!files.value.length) return
     const warning = compressionWarning({
@@ -310,7 +277,11 @@ export function setupApp() {
         await paintFrame()
         try {
           if (controller.signal.aborted || item.status === 'cancelled') throw new DOMException('已取消', 'AbortError')
-          const blob = await compress(item.file, report, controller.signal)
+          const result = await compressor.compress(item.file, compressOptionsFor(item), {
+            signal: controller.signal,
+            onProgress: report,
+          })
+          const blob = result.blob
           if (controller.signal.aborted || item.status === 'cancelled') {
             item.status = 'cancelled'
             item.stage = ''
@@ -322,9 +293,9 @@ export function setupApp() {
               blob,
               size: blob.size,
               url: URL.createObjectURL(blob),
-              name: keptGif ? nameFor(item.file, 'gif') : nameFor(item.file, targetOutputFor(item.file)),
+              name: result.name,
             }
-            item.notice = item.animated ? (keptGif ? GIF_KEPT_NOTICE : GIF_FIRST_FRAME_NOTICE) : (blob.qingyaNotice || '')
+            item.notice = item.animated ? (keptGif ? GIF_KEPT_NOTICE : GIF_FIRST_FRAME_NOTICE) : (result.notice || blob.qingyaNotice || '')
             item.status = 'done'
             item.stage = ''
           }
@@ -363,7 +334,7 @@ export function setupApp() {
   }
 
   return {
-    acceptedAttribute, filePicker, files, dragging, mode, customCompression, formatMode, formatChoice, output, activeSettingsTab, jpgBackground, handleJpgBackgroundChange, sizeMode, sizeOptions, maxEdge, quality, pngColors, pngDither, pngEncoder, extreme,
+    acceptedAttribute, filePicker, files, dragging, mode, compressionLevel, compressionLevels, formatMode, formatChoice, output, activeSettingsTab, jpgBackground, handleJpgBackgroundChange, sizeMode, sizeOptions, maxEdge, quality, pngColors, pngDither, pngEncoder, extreme,
     jpegProgressive, jpegOptimize, jpegTrellis, jpegTrellisLoops, webpMethod, webpSharpYuv, webpLossless,
     avifQuality, avifSpeed, cropRatioW, cropRatioH, cropWidth, cropHeight, processing, progress, progressText, completed,
     saving, canRun, formatBytes, resultChangeLabel, resultChangeClass, batchSummaryLabel, openPicker, handlePickerChange, onDragOver, onDragLeave, onDrop, removeFile, clearFiles, cancelFile, cancelAllFiles, toggleKeepGif, runCompression, downloadOne, downloadAll,
