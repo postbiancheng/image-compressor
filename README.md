@@ -50,7 +50,7 @@ npm run codecs:sync
 npm run build:sdk
 ```
 
-把整个 `dist-sdk/` 放到宿主项目能访问的静态目录，例如 `/vendor/qingya/`。目录里需要同时有 `qingya.mjs`、`codecs/`、`qingya-core/` 和 `heic-to.js`。Worker、WASM 和 HEIC 解码器都按这个目录解析，宿主页面和这些文件需要同源。
+把整个 `dist-sdk/` 放到宿主项目能访问的静态目录，例如 `/vendor/qingya/`。目录里需要同时有 `qingya.mjs`、`codecs/`、`qingya-core/` 和 `heic-to.js`。Worker、WASM 和 HEIC 解码器都按这个目录解析，宿主页面和这些文件需要同源。打包结果里的 `README.md` 和 `example.html` 就是接入说明和可运行示例。
 
 ```js
 import { createCompressor } from '/vendor/qingya/qingya.mjs'
@@ -69,7 +69,7 @@ const result = await compressor.compress(file, {
 compressor.dispose()
 ```
 
-也可以一次压多张：`await compressor.compressAll(files, { mode: 'level', level: 4 })`。完整参数见 [docs/sdk.md](docs/sdk.md)。
+也可以一次压多张：`await compressor.compressAll(files, { mode: 'level', level: 4 })`。参数、返回值、取消和尺寸选项见 [docs/sdk.md](docs/sdk.md)。
 
 ## 测试
 

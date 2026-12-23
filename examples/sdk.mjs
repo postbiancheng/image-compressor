@@ -2,7 +2,7 @@
  * Other projects can copy dist-sdk/ and call the same compressor.
  *
  *   npm run build:sdk
- *   # serve dist-sdk/ from the host app, then:
+ *   # serve dist-sdk/, then open example.html
  */
 import { createCompressor } from '../dist-sdk/qingya.mjs'
 
@@ -11,9 +11,12 @@ const compressor = createCompressor({
 })
 
 export async function compressOne(file) {
-  const result = await compressor.compress(file, {
+  return compressor.compress(file, {
     mode: 'smart',
     format: 'original',
   })
-  return result
+}
+
+export function closeCompressor() {
+  compressor.dispose()
 }

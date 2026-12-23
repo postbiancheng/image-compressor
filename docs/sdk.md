@@ -1,6 +1,8 @@
 # 浏览器 SDK
 
-压缩核心在 `src/sdk/`。页面通过 `createCompressor` 调用，其他项目使用打包后的 `dist-sdk/qingya.mjs`。
+轻压的压缩能力可以单独接到其他页面。轻压页面本身也走同一套 `createCompressor`。
+
+这是浏览器接口，需要页面环境、Canvas 和 Worker。图片在当前浏览器里压缩，不经过服务器。
 
 ## 打包
 
@@ -9,15 +11,23 @@ npm run codecs:sync
 npm run build:sdk
 ```
 
-`dist-sdk/` 需要整目录放到宿主能访问的静态路径，并且和宿主页面同源。目录内容：
+`npm run build:sdk` 生成 `dist-sdk/`，并把这份说明复制成 `dist-sdk/README.md`。把整个目录放到宿主项目能访问的静态路径，例如 `/vendor/qingya/`。宿主页面和这些文件需要同源，因为 Worker 和 WASM 都从这里加载。
+
+目录内容：
 
 - `qingya.mjs`
 - `codecs/`
 - `qingya-core/`
 - `heic-to.js`
 - `LICENSE`
+- `README.md`
+- `example.html`
 
-也可以直接引用仓库里的 `src/sdk/index.mjs`。这时默认从当前页面目录查找 `codecs/` 和 `qingya-core/`。
+服务器需要把 `.mjs` 当作 JavaScript 提供，把 `.wasm` 当作 `application/wasm` 提供。本仓库的 `nginx.conf` 已经这样配置。
+
+不传 `assetBase` 时，打包后的 `qingya.mjs` 从自己所在目录加载 `codecs/`、`qingya-core/` 和 `heic-to.js`。如果脚本地址和这些文件不在同一目录，再传入 `assetBase`。
+
+也可以直接引用仓库里的 `src/sdk/index.mjs`。这时默认从当前页面目录查找上述资源。
 
 ## 调用
 
@@ -30,32 +40,62 @@ const compressor = createCompressor({
 
 const result = await compressor.compress(file, {
   mode: 'smart',
-  level: 3,
   format: 'original',
 })
 
+// result.blob 是压缩结果，result.name 是建议文件名
 compressor.dispose()
 ```
 
-`compress` 的第二个参数：
+`file` 使用浏览器的 `File` 或带文件名的 `Blob`。用完后调用 `dispose()`，释放 Worker。
+
+可运行的页面示例是打包目录里的 `example.html`。源码里的对应文件是 `examples/sdk-host.html`。
+
+## 参数
+
+`compress(file, options)` 的第二个参数：
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
-| `mode` | `smart` | `smart`、`level` 或 `custom` |
-| `level` | `3` | 档位 1 到 5 |
-| `format` | `original` | `original`、`jpg`、`png`、`webp`、`avif`、`svg` |
+| `mode` | `smart` | `smart` 智能压缩，`level` 档位，`custom` 自定义 |
+| `level` | `3` | 档位模式使用 1 到 5 |
+| `format` | `original` | `original`、`jpg`、`png`、`webp`、`avif`、`svg`。`jpeg` 与 `jpg` 相同 |
 | `quality` | `85` | 自定义模式的 JPEG / WebP 质量 |
 | `pngColors` | `128` | 自定义调色板色数 |
 | `pngDither` | `0.5` | 自定义抖色强度 |
-| `pngEncoder` | `pngcrush` | 自定义 PNG：`pngcrush` 为无损，`oxipng` 为调色板压缩 |
-| `jpeg` / `webp` / `avif` | 与页面默认值相同 | 自定义编码器参数 |
-| `sizeMode` 和尺寸字段 | `original` | 与页面上的输出尺寸相同 |
+| `pngEncoder` | `pngcrush` | 自定义 PNG。`pngcrush` 为无损，`oxipng` 为调色板压缩 |
+| `extreme` | `false` | 自定义 PNG 使用更强的压缩 |
+| `jpeg` | 见下表 | 自定义 JPEG 参数 |
+| `webp` | 见下表 | 自定义 WebP 参数 |
+| `avif` | 见下表 | 自定义 AVIF 参数 |
+| `sizeMode` | `original` | 输出尺寸，取值与页面相同 |
+| `maxEdge` | `1920` | `custom`、`width`、`height`、`short`、`long` 使用的像素值，范围 64 到 16384 |
+| `cropRatioW` / `cropRatioH` | `16` / `9` | `crop-ratio` 的裁剪比例 |
+| `cropWidth` / `cropHeight` | `1920` / `1080` | `crop-size` 的裁剪宽高，范围 64 到 16384 |
 | `jpgBackground` | `#ffffff` | 透明图转 JPG 时的填充色 |
 | `keepGifOriginal` | `false` | 为真时保留原 GIF |
-| `signal` | 无 | 取消当前压缩 |
-| `onProgress` | 无 | `(label, fraction) => {}` |
+| `signal` | 无 | `AbortSignal`，用来取消当前压缩 |
+| `onProgress` | 无 | `(label, fraction) => {}`。`fraction` 从 0 到 1 |
 
-返回值：
+`sizeMode` 可选：`original`、`custom`（最长边）、`width`、`height`、`short`、`long`、`crop-ratio`、`crop-size`。
+
+自定义编码器参数：
+
+| 参数 | 默认 | 说明 |
+| --- | --- | --- |
+| `jpeg.progressive` | `true` | 渐进式扫描 |
+| `jpeg.optimize` | `true` | 优化霍夫曼表 |
+| `jpeg.trellis` | `true` | Trellis 量化 |
+| `jpeg.trellisLoops` | `3` | Trellis 迭代次数 |
+| `webp.method` | `4` | WebP 编码方法 |
+| `webp.lossless` | `false` | 无损 WebP |
+| `webp.sharpYuv` | `false` | 更锐的色彩转换 |
+| `avif.quality` | `50` | 自定义 AVIF 质量 |
+| `avif.speed` | `6` | 自定义 AVIF 速度 |
+
+智能压缩和档位模式使用各自的固定规则，不读取 `quality` 和上面这些编码器参数。规则见源码仓库里的 `docs/compression.md`。
+
+## 返回值
 
 | 字段 | 说明 |
 | --- | --- |
@@ -64,14 +104,33 @@ compressor.dispose()
 | `originalSize` | 原文件大小 |
 | `size` | 结果大小 |
 | `keptOriginal` | 是否保留了原文件 |
-| `notice` | 例如多帧 GIF 只保留第一帧 |
+| `notice` | 提示，例如多帧 GIF 只保留了第一帧 |
 
-批量调用：
+结果不比原文件小、并且格式没有变化时，`keptOriginal` 为真，`blob` 仍是原文件。
+
+## 批量、进度和取消
 
 ```js
-const results = await compressor.compressAll(files, { mode: 'level', level: 4 })
+const controller = new AbortController()
+
+const results = await compressor.compressAll(files, {
+  mode: 'level',
+  level: 4,
+  format: 'webp',
+}, {
+  signal: controller.signal,
+  onFileStart(file, index, total) {},
+  onProgress(label, fraction, index, total) {},
+  onFileDone(result, index, total) {},
+})
 ```
 
-`compressAll` 的第三个参数可以传入 `onFileStart`、`onFileDone`、`onProgress` 和 `signal`。
+`compressAll` 按顺序压缩。取消后，当前这张会以 `AbortError` 失败。
 
-示例见仓库里的 `examples/sdk.mjs`。
+## 格式说明
+
+- 支持 JPG、PNG、WebP、GIF、SVG、AVIF、HEIC / HEIF。
+- `format: 'original'` 时，GIF、HEIC / HEIF 输出 JPG。
+- 多帧 GIF 默认只保留第一帧，并在 `notice` 里说明。设置 `keepGifOriginal: true` 可以留下原 GIF。
+- 浏览器解不了 HEIC 时会失败。可改用 Safari，或先导出为 JPG。
+- `format: 'svg'` 只接受 SVG 输入。

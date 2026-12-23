@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>轻压 SDK 示例</title>
+</head>
+<body>
+  <p>选择一张图片，用智能压缩处理。请通过静态服务器打开本页，并保证同目录下有 qingya.mjs、codecs/、qingya-core/ 和 heic-to.js。</p>
+  <input id="file" type="file" accept="image/*">
+  <pre id="out">等待选择图片</pre>
+  <script type="module">
+    import { createCompressor } from './qingya.mjs'
+
+    const compressor = createCompressor()
+    const output = document.getElementById('out')
+
+    document.getElementById('file').addEventListener('change', async (event) => {
+      const file = event.target.files[0]
+      if (!file) return
+      output.textContent = '正在压缩'
+      try {
+        const result = await compressor.compress(file, {
+          mode: 'smart',
+          format: 'original',
+        })
+        output.textContent = [
+          result.name,
+          `${result.originalSize} -> ${result.size}`,
+          result.keptOriginal ? '保留原文件' : '已压缩',
+          result.notice || '',
+        ].filter(Boolean).join('\n')
+      } catch (error) {
+        output.textContent = error?.message || String(error)
+      }
+    })
+  </script>
+</body>
+</html>

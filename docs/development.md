@@ -12,6 +12,7 @@ public/codecs/       从 node_modules 同步的编码器
 public/qingya-core/  已提交的浏览器 WASM
 rust-core/           分析、画质比较和压缩计划
 scripts/             构建和同步脚本
+examples/            SDK 调用示例
 tests/               单元测试和端到端测试
 docs/                当前文档；早期报告在 docs/archive/
 ```
@@ -29,6 +30,8 @@ npm run build
 npm run build:sdk
 npm run test:e2e
 ```
+
+`npm run build:sdk` 会把 `docs/sdk.md` 复制为 `dist-sdk/README.md`，并把 `examples/sdk-host.html` 复制为 `dist-sdk/example.html`。
 
 `npm test` 运行 `tests/*.test.mjs`。`npm run test:e2e` 先执行 `npm run build`，再用 Playwright 打开 `vite preview`。样图在 `tests/e2e/fixtures/`，可用 `npm run fixtures:e2e` 重新生成。智能压缩样图的输出字节和 `tests/e2e/standard-sha256.json` 比对。
 

@@ -37,8 +37,12 @@ await cp('public/codecs', 'dist-sdk/codecs', { recursive: true })
 await cp('public/qingya-core', 'dist-sdk/qingya-core', { recursive: true })
 await cp('public/heic-to.js', 'dist-sdk/heic-to.js')
 await cp('LICENSE', 'dist-sdk/LICENSE')
+await cp('docs/sdk.md', 'dist-sdk/README.md')
+await cp('examples/sdk-host.html', 'dist-sdk/example.html')
 
 const bundle = await readFile('dist-sdk/qingya.mjs', 'utf8')
 if (bundle.includes('data:text/javascript') || !bundle.includes('codecs/encoder-worker.js') || !bundle.includes('import.meta.url')) {
   throw new Error('SDK 打包结果没有保留相对资源路径')
 }
+await access('dist-sdk/README.md')
+await access('dist-sdk/example.html')
