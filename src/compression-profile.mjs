@@ -28,21 +28,21 @@ const LEVEL_PROFILES = {
     webpQuality: 76,
     webpMethod: 5,
     avifQuality: 48,
-    png: { kind: 'search', maxColors: 192, ladder: [192, 128, 64, 32, 16], dither: 1, oxipngLevel: 2, gate: 'balanced' },
+    png: { kind: 'search', maxColors: 192, ladder: [192, 128, 64, 32, 16, 8, 4], dither: 1, oxipngLevel: 2, gate: 'balanced' },
   },
   4: {
     jpegQuality: 68,
     webpQuality: 64,
     webpMethod: 5,
     avifQuality: 40,
-    png: { kind: 'search', maxColors: 96, ladder: [96, 64, 32, 16], dither: 1, oxipngLevel: 3, gate: 'strong' },
+    png: { kind: 'search', maxColors: 96, ladder: [96, 64, 32, 16, 8, 4], dither: 1, oxipngLevel: 3, gate: 'strong' },
   },
   5: {
     jpegQuality: 54,
     webpQuality: 50,
     webpMethod: 6,
     avifQuality: 32,
-    png: { kind: 'search', maxColors: 48, ladder: [48, 32, 16], dither: 1, oxipngLevel: 4, gate: 'extreme' },
+    png: { kind: 'search', maxColors: 48, ladder: [48, 32, 16, 8, 4], dither: 1, oxipngLevel: 4, gate: 'extreme' },
   },
 }
 

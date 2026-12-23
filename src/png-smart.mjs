@@ -11,6 +11,26 @@ export function qualityAccepts(metrics) {
 }
 
 /**
+ * A later 192- or 128-color retry can stay inside the global MAE gate and
+ * still hollow out faint strokes on a dark illustration. 100 lost stroke
+ * pixels is above the illustrated icons that stayed intact, and below the
+ * plan illustration whose subtitle broke into an outline.
+ */
+export function faintStrokeKeeps(source, candidate) {
+  if (!source || !candidate || source.length !== candidate.length || source.length % 4 !== 0) return false
+  let lost = 0
+  for (let index = 0; index < source.length; index += 4) {
+    if (source[index + 3] < 200) continue
+    const sourceLum = 0.2126 * source[index] + 0.7152 * source[index + 1] + 0.0722 * source[index + 2]
+    if (sourceLum < 8 || sourceLum > 40) continue
+    const candidateLum = 0.2126 * candidate[index] + 0.7152 * candidate[index + 1] + 0.0722 * candidate[index + 2]
+    if (sourceLum - candidateLum >= 6) lost += 1
+    if (lost >= 100) return false
+  }
+  return true
+}
+
+/**
  * Last-resort 256-color palette. The strict MAE ≤ 2 gate rejects a textured
  * illustration the product should keep: the accepted sample is 238 colors at
  * MAE 2.93. Smaller palettes still use the strict gate.

@@ -221,6 +221,81 @@ test('an accepted photo palette is kept for a photographic PNG', async () => {
   assert.equal(env.reports.includes('正在无损压缩 PNG'), false)
 })
 
+test('a near-original smart PNG can still take a smaller 128-color encode', async () => {
+  const env = harness({
+    state: { target: 'png' },
+    io: {
+      corePlan: async () => ({ preferLossless: true, oxipngLevel: 2, colors: [256], dither: 1, fastLevel: 1, maxFinalists: 1 }),
+      coreCompare: async () => ({ ssim: 0.99, mae: 1, edgeError: 2, blockMaeMax: 1, blockHotRatio: 0, alphaError: null, alphaEdgeError: 0 }),
+      pngCodecPromise: Promise.resolve({
+        quantizePng: async () => new Uint8Array(16),
+        optimisePng: async () => new Blob([new Uint8Array(96)]),
+        encodePng: async (_image, colors) => {
+          env.pngCalls.push(['encode', colors])
+          const size = colors === 128 ? 80 : colors === 192 ? 90 : 95
+          return new Blob([new Uint8Array(size)])
+        },
+      }),
+    },
+  })
+  const output = await env.run(fileOf('a.png', 100, 'image/png'))
+  assert.deepEqual(env.pngCalls.filter((call) => call[0] === 'encode').map((call) => call[1]), [256, 192, 128])
+  assert.equal(output.size, 80)
+})
+
+test('a 128-color retry can still win after 192 colors already shrank the file', async () => {
+  const env = harness({
+    state: { target: 'png' },
+    io: {
+      corePlan: async () => ({ preferLossless: true, oxipngLevel: 2, colors: [256], dither: 1, fastLevel: 1, maxFinalists: 1 }),
+      coreCompare: async () => ({ ssim: 0.99, mae: 1, edgeError: 2, blockMaeMax: 1, blockHotRatio: 0, alphaError: null, alphaEdgeError: 0 }),
+      pngCodecPromise: Promise.resolve({
+        quantizePng: async () => new Uint8Array(16),
+        optimisePng: async () => new Blob([new Uint8Array(96)]),
+        encodePng: async (_image, colors) => {
+          env.pngCalls.push(['encode', colors])
+          const size = colors === 128 ? 82 : colors === 192 ? 86 : 95
+          return new Blob([new Uint8Array(size)])
+        },
+      }),
+    },
+  })
+  const output = await env.run(fileOf('a.png', 100, 'image/png'))
+  assert.equal(output.size, 82)
+})
+
+test('a smaller smart PNG retry is ignored when faint strokes collapse', async () => {
+  const pixels = new Uint8ClampedArray(120 * 4)
+  for (let index = 0; index < pixels.length; index += 4) {
+    pixels[index] = 24
+    pixels[index + 1] = 24
+    pixels[index + 2] = 24
+    pixels[index + 3] = 255
+  }
+  const collapsed = new Uint8ClampedArray(pixels.length)
+  for (let index = 3; index < collapsed.length; index += 4) collapsed[index] = 255
+  const env = harness({
+    state: { target: 'png' },
+    io: {
+      corePlan: async () => ({ preferLossless: true, oxipngLevel: 2, colors: [256], dither: 1, fastLevel: 1, maxFinalists: 1 }),
+      coreCompare: async () => ({ ssim: 0.99, mae: 1, edgeError: 2, blockMaeMax: 1, blockHotRatio: 0, alphaError: null, alphaEdgeError: 0 }),
+      decodeEncoded: async () => collapsed,
+      pngCodecPromise: Promise.resolve({
+        quantizePng: async () => new Uint8Array(16),
+        optimisePng: async () => new Blob([new Uint8Array(96)]),
+        encodePng: async (_image, colors) => {
+          env.pngCalls.push(['encode', colors])
+          const size = colors === 128 ? 80 : colors === 192 ? 84 : 95
+          return new Blob([new Uint8Array(size)])
+        },
+      }),
+    },
+  })
+  env.ctx.getImageData = () => ({ data: pixels, width: 120, height: 1 })
+  const output = await env.run(fileOf('a.png', 100, 'image/png'))
+  assert.equal(output.size, 95)
+})
+
 test('an accepted PNG smart result is not overwritten by a canvas export', async () => {
   const smartBytes = new Blob([new Uint8Array(12)])
   const env = harness({
@@ -314,8 +389,19 @@ test('custom PNGCrush keeps the original input and swallows a timeout', async ()
 test('level 5 JPEG uses the extreme quality preset', async () => {
   const env = harness({ state: { mode: 'level', level: 5 } })
   await env.run(fileOf('photo.jpg', 100, 'image/jpeg'))
-  assert.equal(env.wasmCalls.length, 1)
   assert.equal(env.wasmCalls[0].options.quality, 54)
+  assert.deepEqual(env.wasmCalls.map((call) => call.options.quality), [54, 68, 78, 86, 92])
+})
+
+test('a higher JPEG level keeps the smaller result from the level below', async () => {
+  const env = harness({ state: { mode: 'level', level: 4, target: 'jpg' } })
+  env.io.wasmBlob = async (name, imageData, options, type) => {
+    env.wasmCalls.push({ name, options, type, width: imageData.width, height: imageData.height })
+    const size = options.quality === 68 ? 12 : options.quality === 78 ? 9 : 14
+    return new Blob([new Uint8Array(size)])
+  }
+  const output = await env.run(fileOf('dalihua.gif', 100, 'image/gif'))
+  assert.equal(output.size, 9)
 })
 
 test('level PNG keeps the smaller of lossless and a passing palette', async () => {
@@ -337,9 +423,25 @@ test('level PNG keeps the smaller of lossless and a passing palette', async () =
     },
   })
   const output = await env.run(fileOf('a.png', 100, 'image/png'))
-  assert.deepEqual(env.pngCalls.filter((call) => call[0] === 'encode').map((call) => call[1]), [192, 128, 64, 32, 16])
+  assert.deepEqual(env.pngCalls.filter((call) => call[0] === 'encode').map((call) => call[1]), [192, 128, 64, 32, 16, 8, 4, 256, 192, 128])
   assert.equal(env.pngCalls.some((call) => call[0] === 'optimise'), true)
   assert.equal(output.size, 4)
+})
+
+test('a higher PNG level keeps the smaller result from the level below', async () => {
+  const env = harness({
+    state: { target: 'png', mode: 'level', level: 3 },
+    io: {
+      coreCompare: async () => ({ mae: 1, edgeError: 2, alphaError: null, alphaEdgeError: 0, ssim: 0.99 }),
+    },
+  })
+  env.io.pngCodecPromise = Promise.resolve({
+    quantizePng: async () => new Uint8Array(16),
+    optimisePng: async () => new Blob([new Uint8Array(20)]),
+    encodePng: async (_image, _colors, dither) => new Blob([new Uint8Array(dither === 0.85 ? 8 : 12)]),
+  })
+  const output = await env.run(fileOf('a.png', 100, 'image/png'))
+  assert.equal(output.size, 8)
 })
 
 test('custom palette PNG passes the panel colors through', async () => {

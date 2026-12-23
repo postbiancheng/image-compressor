@@ -15,7 +15,7 @@ import { GIF_KEPT_NOTICE } from './gif-frames.mjs'
 import { searchJpegCandidates } from './jpeg-smart.mjs'
 import { keepOriginalIfNotSmaller, outputForOriginalFile } from './output-policy.mjs'
 import { searchLevelPng } from './png-level.mjs'
-import { photoAccepts, qualityAccepts, searchPhotoPalette, searchPngCandidates } from './png-smart.mjs'
+import { faintStrokeKeeps, photoAccepts, qualityAccepts, searchPhotoPalette, searchPngCandidates } from './png-smart.mjs'
 import { drawScaled, planFrame } from './resize-smart.mjs'
 import { MAX_SVG_BYTES, svgTooLarge } from './svg-limit.mjs'
 import { searchWebpCandidates } from './webp-smart.mjs'
@@ -178,6 +178,21 @@ export async function compressFile(file, report, readSettings, io) {
       } catch (error) {
         if (isHardStopError(error)) throw error
       }
+      // The planner often stops at 24 to 64 colors on pale backgrounds. 192 and
+      // 128 can still pass the strict gate and be at least 8% smaller. 96 is left
+      // out: it passed the same numbers on a speckled edge and shifted the color.
+      const paletteBaseline = result.size
+      for (const colors of [192, 128]) {
+        try {
+          const palette = await codecs.encodePng(imageData, colors, 1, false, io.signal)
+          if (palette.size > paletteBaseline * 0.92 || palette.size >= result.size) continue
+          const decoded = await io.decodeEncoded(palette)
+          const metrics = await io.coreCompare(data, decoded, width, height, false)
+          if (qualityAccepts(metrics) && faintStrokeKeeps(data, decoded)) result = palette
+        } catch (error) {
+          if (isHardStopError(error)) throw error
+        }
+      }
     }
   } else if (!result && targetOutput === 'png') {
     const codecs = await io.pngCodecPromise
@@ -198,32 +213,68 @@ export async function compressFile(file, report, readSettings, io) {
         const custom = readSettings()
         result = await codecs.encodePng(imageData, custom.pngColors, custom.pngDither, custom.extreme, io.signal)
       }
-    } else if (profile.png.kind === 'lossless') {
-      report?.('正在无损压缩 PNG', 0.75)
-      await io.paintFrame()
-      result = await codecs.optimisePng(data, width, height, profile.png.oxipngLevel || 2, io.signal)
-    } else if (profile.png.kind === 'search') {
-      const searched = await searchLevelPng({
-        pixels: data,
-        width,
-        height,
-        profile: profile.png,
-        encode: async (colors, dither, extreme) => {
-          throwIfCancelled(io.signal)
-          report?.(`正在编码 PNG ${colors} 色`, 0.72)
-          await io.paintFrame()
-          return codecs.encodePng(imageData, colors, dither, extreme, io.signal)
-        },
-        optimise: async (pixels, imageWidth, imageHeight, level) => {
-          throwIfCancelled(io.signal)
+    } else if (profile.png.kind === 'lossless' || profile.png.kind === 'search') {
+      let colorEntropy = null
+      if (profile.png.kind === 'search') {
+        try {
+          const analysis = await io.coreAnalyze(data, width, height)
+          colorEntropy = analysis?.colorEntropy ?? null
+        } catch (error) {
+          if (isHardStopError(error)) throw error
+        }
+      }
+      const losslessCache = new Map()
+      const paletteCache = new Map()
+      const optimiseCached = async (level) => {
+        if (!losslessCache.has(level)) {
           report?.('正在无损压缩 PNG', 0.68)
           await io.paintFrame()
-          return codecs.optimisePng(pixels, imageWidth, imageHeight, level, io.signal)
-        },
-        decode: io.decodeEncoded,
-        compare: io.coreCompare,
-      })
-      result = searched.output.bytes
+          losslessCache.set(level, await codecs.optimisePng(data, width, height, level, io.signal))
+        }
+        return losslessCache.get(level)
+      }
+      const encodeCached = async (colors, dither, extreme) => {
+        const key = `${colors}:${dither}:${extreme ? 1 : 0}`
+        if (!paletteCache.has(key)) {
+          report?.(`正在编码 PNG ${colors} 色`, 0.72)
+          await io.paintFrame()
+          paletteCache.set(key, await codecs.encodePng(imageData, colors, dither, extreme, io.signal))
+        }
+        return paletteCache.get(key)
+      }
+      const encodeLevelPng = async (pngProfile) => {
+        if (pngProfile.kind === 'lossless') {
+          report?.('正在无损压缩 PNG', 0.75)
+          await io.paintFrame()
+          return optimiseCached(pngProfile.oxipngLevel || 2)
+        }
+        const searched = await searchLevelPng({
+          pixels: data,
+          width,
+          height,
+          profile: pngProfile,
+          colorEntropy,
+          encode: async (colors, dither, extreme) => {
+            throwIfCancelled(io.signal)
+            return encodeCached(colors, dither, extreme)
+          },
+          optimise: async (_pixels, _imageWidth, _imageHeight, level) => {
+            throwIfCancelled(io.signal)
+            return optimiseCached(level)
+          },
+          decode: io.decodeEncoded,
+          compare: io.coreCompare,
+        })
+        return searched.output.bytes
+      }
+      result = await encodeLevelPng(profile.png)
+      // A stronger palette or a higher oxipng level can still finish larger.
+      // Keep the milder level when that milder result is smaller.
+      for (let lower = profile.level - 1; lower >= 1; lower -= 1) {
+        throwIfCancelled(io.signal)
+        const milder = await encodeLevelPng(resolveCompressionProfile({ mode: 'level', level: lower }).png)
+        if (milder.size < result.size) result = milder
+      }
     } else {
       report?.(`正在编码 PNG ${profile.png.colors} 色`, 0.72)
       await io.paintFrame()
@@ -259,6 +310,21 @@ export async function compressFile(file, report, readSettings, io) {
       }
     }
     if (!result) result = await io.wasmBlob('mozjpeg', { data, width, height }, jpegOptions(profile.jpegQuality), outputType, io.signal)
+    if (profile.mode === 'level' && profile.level > 1) {
+      const jpegCache = new Map([[profile.jpegQuality, result]])
+      // A lower JPEG quality can still finish larger. Keep the milder level when it is smaller.
+      for (let lower = profile.level - 1; lower >= 1; lower -= 1) {
+        throwIfCancelled(io.signal)
+        const quality = resolveCompressionProfile({ mode: 'level', level: lower }).jpegQuality
+        if (!jpegCache.has(quality)) {
+          report?.(`正在编码 JPEG 质量 ${quality}`, 0.74)
+          await io.paintFrame()
+          jpegCache.set(quality, await io.wasmBlob('mozjpeg', { data, width, height }, jpegOptions(quality), outputType, io.signal))
+        }
+        const milder = jpegCache.get(quality)
+        if (milder.size < result.size) result = milder
+      }
+    }
   } else if (targetOutput === 'webp') {
     if (io.features.webpOptimizer && usesSmartSearch(settingsAtEncode.mode)) {
       try {
@@ -290,6 +356,21 @@ export async function compressFile(file, report, readSettings, io) {
       const custom = readSettings()
       result = await io.wasmBlob('webp', { data, width, height }, webpOptionsForMode(custom.mode, profile.webpQuality, custom.webpCustom, profile.webpMethod), outputType, io.signal)
     }
+    if (profile.mode === 'level' && profile.level > 1) {
+      const webpCache = new Map([[`${profile.webpQuality}:${profile.webpMethod}`, result]])
+      for (let lower = profile.level - 1; lower >= 1; lower -= 1) {
+        throwIfCancelled(io.signal)
+        const milderProfile = resolveCompressionProfile({ mode: 'level', level: lower })
+        const key = `${milderProfile.webpQuality}:${milderProfile.webpMethod}`
+        if (!webpCache.has(key)) {
+          report?.(`正在编码 WebP 质量 ${milderProfile.webpQuality}`, 0.74)
+          await io.paintFrame()
+          webpCache.set(key, await io.wasmBlob('webp', { data, width, height }, webpOptionsForMode('level', milderProfile.webpQuality, {}, milderProfile.webpMethod), outputType, io.signal))
+        }
+        const milder = webpCache.get(key)
+        if (milder.size < result.size) result = milder
+      }
+    }
   } else if (targetOutput === 'avif') {
     if (io.features.avifOptimizer && usesSmartSearch(settingsAtEncode.mode)) {
       try {
@@ -317,6 +398,18 @@ export async function compressFile(file, report, readSettings, io) {
     if (!result) {
       const custom = readSettings()
       result = await io.wasmBlob('avif', { data, width, height }, avifOptionsForMode(custom.mode, profile.avifQuality, custom.avifCustom), outputType, io.signal)
+    }
+    if (profile.mode === 'level' && profile.level > 1) {
+      const avifCache = new Map([[profile.avifQuality, result]])
+      for (let lower = profile.level - 1; lower >= 1; lower -= 1) {
+        throwIfCancelled(io.signal)
+        const quality = resolveCompressionProfile({ mode: 'level', level: lower }).avifQuality
+        if (!avifCache.has(quality)) {
+          avifCache.set(quality, await io.wasmBlob('avif', { data, width, height }, avifOptionsForMode('level', quality), outputType, io.signal))
+        }
+        const milder = avifCache.get(quality)
+        if (milder.size < result.size) result = milder
+      }
     }
   } else if (!result) {
     result = await io.canvasBlob(canvas, outputType, outputType === 'image/png' ? undefined : profile.jpegQuality / 100)

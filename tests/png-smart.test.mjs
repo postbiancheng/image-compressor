@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { highColorAccepts, photoAccepts, preferCandidate, qualityAccepts, searchPhotoPalette, searchPngCandidates, shouldSkipHigherColor } from '../src/png-smart.mjs'
+import { faintStrokeKeeps, highColorAccepts, photoAccepts, preferCandidate, qualityAccepts, searchPhotoPalette, searchPngCandidates, shouldSkipHigherColor } from '../src/png-smart.mjs'
 
 const metrics = (overrides) => ({
   mae: 1,
@@ -126,4 +126,23 @@ test('preferLossless skips palette quantization', async () => {
   assert.equal(result.output, null)
   assert.equal(result.qualityStatus, 'lossless')
   assert.equal(result.plan.preferLossless, true)
+})
+
+test('a palette retry is rejected when faint strokes fall toward black', () => {
+  const source = new Uint8ClampedArray(120 * 4)
+  const kept = new Uint8ClampedArray(120 * 4)
+  const broken = new Uint8ClampedArray(120 * 4)
+  for (let index = 0; index < source.length; index += 4) {
+    source[index] = 24
+    source[index + 1] = 24
+    source[index + 2] = 24
+    source[index + 3] = 255
+    kept.set(source.subarray(index, index + 4), index)
+    broken[index + 3] = 255
+  }
+  assert.equal(faintStrokeKeeps(source, kept), true)
+  assert.equal(faintStrokeKeeps(source, broken), false)
+  const few = broken.slice()
+  for (let index = 0; index < 40 * 4; index += 4) few.set(source.subarray(index, index + 4), index)
+  assert.equal(faintStrokeKeeps(source, few), true)
 })
