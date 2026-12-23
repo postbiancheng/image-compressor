@@ -1,5 +1,5 @@
 import { isHeic } from './file-intake.mjs'
-import { paletteMeanChannelError } from './encode-decisions.mjs'
+import { paletteMeanChannelError } from '../compress/encode-decisions.mjs'
 
 function browserBitmapEnv() {
   return {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { COMPRESSION_LEVELS, normalizeLevel, normalizeMode, resolveCompressionProfile, usesCustomPanel, usesSmartSearch } from '../src/compression-profile.mjs'
+import { COMPRESSION_LEVELS, normalizeLevel, normalizeMode, resolveCompressionProfile, usesCustomPanel, usesSmartSearch } from '../src/compress/compression-profile.mjs'
 
 test('unknown modes fall back to smart compression', () => {
   assert.equal(normalizeMode('standard'), 'smart')

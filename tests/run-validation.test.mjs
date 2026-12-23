@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { normalizeJpgBackground, resolveTargetOutput } from '../src/format-choice.mjs'
-import { compressionWarning } from '../src/run-validation.mjs'
+import { normalizeJpgBackground, resolveTargetOutput } from '../src/compress/format-choice.mjs'
+import { compressionWarning } from '../src/app/run-validation.mjs'
 
 const ok = { sizeMode: 'original', maxEdge: 1920, cropRatioW: 16, cropRatioH: 9, cropWidth: 1920, cropHeight: 1080 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { searchWebpCandidates } from '../src/webp-smart.mjs'
+import { searchWebpCandidates } from '../src/compress/webp-smart.mjs'
 
 test('WebP rejects a lower quality that only the sampled compare accepts', async () => {
   const good = { ssim: 0.99, mae: 0.4, edgeError: 1 }

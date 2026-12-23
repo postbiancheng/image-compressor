@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { avifOptionsForMode, jpegOptionsForMode, webpOptionsForMode } from '../src/encode-options.mjs'
-import { compressFile } from '../src/compress-file.mjs'
-import { MAX_SVG_BYTES } from '../src/svg-limit.mjs'
+import { avifOptionsForMode, jpegOptionsForMode, webpOptionsForMode } from '../src/compress/encode-options.mjs'
+import { compressFile } from '../src/compress/compress-file.mjs'
+import { MAX_SVG_BYTES } from '../src/compress/svg-limit.mjs'
 
 const features = {
   pngOptimizer: true,

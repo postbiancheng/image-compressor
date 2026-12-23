@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { collectDroppedFiles, fileKey, filesToAdd, isGif, isHeic, isSupported, isSvg, readEntryFiles, readHandleFiles } from '../src/file-intake.mjs'
+import { collectDroppedFiles, fileKey, filesToAdd, isGif, isHeic, isSupported, isSvg, readEntryFiles, readHandleFiles } from '../src/runtime/file-intake.mjs'
 
 const file = (name, size = 10, type = '', lastModified = 1) => ({ name, size, type, lastModified })
 

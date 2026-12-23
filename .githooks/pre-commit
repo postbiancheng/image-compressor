@@ -14,7 +14,7 @@ IFS='
 set -f
 for file in $files; do
   case $file in
-    rust-core/*|rust-toolchain.toml|Cargo.toml|Cargo.lock|*/Cargo.toml|*/Cargo.lock)
+    rust-core/src/*|rust-core/Cargo.toml|rust-core/Cargo.lock|rust-toolchain.toml|Cargo.toml|Cargo.lock|*/Cargo.toml|*/Cargo.lock)
       touched=1
       break
       ;;

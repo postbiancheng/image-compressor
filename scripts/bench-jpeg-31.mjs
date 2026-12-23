@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import vm from 'node:vm'
-import { flattenOnWhite, jpegEncodeOptions, phase3aPlan, searchJpegCandidates, searchJpegPhase3a } from '../src/jpeg-smart.mjs'
+import { flattenOnWhite, jpegEncodeOptions, phase3aPlan, searchJpegCandidates, searchJpegPhase3a } from '../src/compress/jpeg-smart.mjs'
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const require = createRequire(import.meta.url)
@@ -49,7 +49,7 @@ function metricsOf(fixed) {
   }
 }
 
-const previous = JSON.parse(readFileSync(path.join(root, 'local result list'), 'utf8'))
+const previous = JSON.parse(readFileSync(path.join(root, 'docs/archive/phase-3a-results.json'), 'utf8'))
 const baseDir = path.join(root, 'node_modules/@squoosh-kit/mozjpeg/dist/wasm/mozjpeg-enc')
 const encoder = await loadEmscripten(path.join(baseDir, 'mozjpeg_enc.js'), path.join(baseDir, 'mozjpeg_enc.wasm'))
 const wasm = require(path.join(root, 'rust-core/pkg-node/qingya_core.js'))
@@ -198,7 +198,7 @@ const output = {
   largerThanB: comparable.filter((row) => row.sizeC > row.sizeB * 1.02).length,
   rows,
 }
-writeFileSync(path.join(root, 'local result list'), JSON.stringify(output))
+writeFileSync(path.join(root, 'docs/archive/phase-3a.1-results.json'), JSON.stringify(output))
 console.log(JSON.stringify({
   count: output.count,
   cVsA: output.totals.c / output.totals.a - 1,

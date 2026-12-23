@@ -1,4 +1,4 @@
-import { extensionOf } from './output-policy.mjs'
+import { extensionOf } from '../compress/output-policy.mjs'
 
 export const supportedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'avif', 'heic', 'heif']
 export const acceptedAttribute = supportedExtensions.map((extension) => `.${extension}`).join(',')

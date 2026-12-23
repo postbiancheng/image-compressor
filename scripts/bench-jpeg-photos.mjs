@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import vm from 'node:vm'
-import { flattenOnWhite, jpegEncodeOptions, phase3aPlan, searchJpegCandidates, searchJpegPhase3a } from '../src/jpeg-smart.mjs'
+import { flattenOnWhite, jpegEncodeOptions, phase3aPlan, searchJpegCandidates, searchJpegPhase3a } from '../src/compress/jpeg-smart.mjs'
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const require = createRequire(import.meta.url)
@@ -133,5 +133,5 @@ const output = {
   larger: ok.filter((row) => row.sizeC > row.sizeA * 1.02).length,
   rows,
 }
-writeFileSync(process.argv[3] || path.join(root, 'docs/phase-3a.1-photo-results.json'), JSON.stringify(output))
+writeFileSync(process.argv[3] || path.join(root, 'docs/archive/phase-3a.1-photo-results.json'), JSON.stringify(output))
 console.log(JSON.stringify({ count: output.count, sizeVsA: output.sizeVsA, encodeCount: output.encodeCount, timeA: output.timeA, timeC: output.timeC, larger: output.larger }, null, 2))

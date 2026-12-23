@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { resolveQingyaWasmUrl } from '../src/qingya-url.mjs'
+import { resolveQingyaWasmUrl } from '../src/runtime/qingya-url.mjs'
 
 test('qingya-core is resolved next to the page, not at the site root', () => {
   assert.equal(

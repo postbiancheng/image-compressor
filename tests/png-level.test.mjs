@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { LEVEL_PNG, levelPngAccepts, levelStrokeKeeps, searchLevelPng } from '../src/png-level.mjs'
+import { LEVEL_PNG, levelPngAccepts, levelStrokeKeeps, searchLevelPng } from '../src/compress/png-level.mjs'
 
 const metrics = (overrides = {}) => ({
   mae: 1,

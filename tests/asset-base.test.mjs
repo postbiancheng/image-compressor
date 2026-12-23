@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { assetUrl, resolveAssetBase } from '../src/asset-base.mjs'
-import { heicDecoderUrl } from '../src/heic-loader.mjs'
-import { codecModuleUrl, encoderWorkerUrl, pngcrushAssetUrls } from '../src/codec-config.mjs'
+import { assetUrl, resolveAssetBase } from '../src/runtime/asset-base.mjs'
+import { heicDecoderUrl } from '../src/runtime/heic-loader.mjs'
+import { codecModuleUrl, encoderWorkerUrl, pngcrushAssetUrls } from '../src/runtime/codec-config.mjs'
 
 test('asset base defaults to the page folder and keeps a trailing slash', () => {
   assert.equal(

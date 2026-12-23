@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { containerFormat, keepOriginalIfNotSmaller, nameFor, outputForOriginalFile } from '../src/output-policy.mjs'
-import { savingPercent, uniqueDownloadName } from '../src/batch-results.mjs'
+import { containerFormat, keepOriginalIfNotSmaller, nameFor, outputForOriginalFile } from '../src/compress/output-policy.mjs'
+import { savingPercent, uniqueDownloadName } from '../src/app/batch-results.mjs'
 
 const file = (name, size, type = '') => ({ name, size, type })
 

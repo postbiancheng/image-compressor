@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { MAX_EDGE, MAX_PIXELS, planFrame } from '../src/resize-smart.mjs'
+import { MAX_EDGE, MAX_PIXELS, planFrame } from '../src/compress/resize-smart.mjs'
 
 test('fixed width cannot explode a very tall image', () => {
   const frame = planFrame(64, 100000, { sizeMode: 'width', maxEdge: 16384 })

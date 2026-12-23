@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import vm from 'node:vm'
-import { searchPngCandidates, searchPngPhase2 } from '../src/png-smart.mjs'
+import { searchPngCandidates, searchPngPhase2 } from '../src/compress/png-smart.mjs'
 
 const require = createRequire(import.meta.url)
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -251,7 +251,7 @@ for (const job of jobs) {
   }))
 }
 
-mkdirSync(path.join(root, 'docs'), { recursive: true })
+mkdirSync(path.join(root, 'docs/archive'), { recursive: true })
 const outFlag = args.indexOf('--out')
-const outPath = outFlag >= 0 ? args[outFlag + 1] : path.join(root, 'local result list')
+const outPath = outFlag >= 0 ? args[outFlag + 1] : path.join(root, 'docs/archive/phase-2.1-results.json')
 writeFileSync(outPath, JSON.stringify(summaries, null, 2))

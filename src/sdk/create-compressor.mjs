@@ -1,11 +1,11 @@
 import { optimize as optimizeSvg } from 'svgo/dist/svgo.browser.js'
-import { compressFile } from '../compress-file.mjs'
-import { createBrowserRuntime } from '../codec-runtime.mjs'
-import { isGif, isHeic } from '../file-intake.mjs'
-import { GIF_KEPT_NOTICE } from '../gif-frames.mjs'
-import { canvasBlob, decodeEncoded, paintFrame, paletteError, readBitmap } from '../image-decode.mjs'
-import { nameFor } from '../output-policy.mjs'
-import { rustFeatures } from '../qingya-features.mjs'
+import { compressFile } from '../compress/compress-file.mjs'
+import { createBrowserRuntime } from '../runtime/codec-runtime.mjs'
+import { isGif, isHeic } from '../runtime/file-intake.mjs'
+import { GIF_KEPT_NOTICE } from '../compress/gif-frames.mjs'
+import { canvasBlob, decodeEncoded, paintFrame, paletteError, readBitmap } from '../runtime/image-decode.mjs'
+import { nameFor } from '../compress/output-policy.mjs'
+import { rustFeatures } from '../compress/qingya-features.mjs'
 import { createReadSettings, targetOutputOf } from './settings.mjs'
 
 const noopFrame = async () => {}

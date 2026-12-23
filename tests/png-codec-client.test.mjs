@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createCoreClient } from '../src/core-client.mjs'
-import { createPngCodecClient } from '../src/png-codec-client.mjs'
+import { createCoreClient } from '../src/runtime/core-client.mjs'
+import { createPngCodecClient } from '../src/runtime/png-codec-client.mjs'
 
 function fakeWorker() {
   return {

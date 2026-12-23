@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { gifDropsAnimation, inspectGif } from '../src/gif-frames.mjs'
+import { gifDropsAnimation, inspectGif } from '../src/compress/gif-frames.mjs'
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), 'e2e', 'fixtures')
 

@@ -1,5 +1,5 @@
-import { normalizeLevel, normalizeMode } from '../compression-profile.mjs'
-import { normalizeJpgBackground, resolveTargetOutput } from '../format-choice.mjs'
+import { normalizeLevel, normalizeMode } from '../compress/compression-profile.mjs'
+import { normalizeJpgBackground, resolveTargetOutput } from '../compress/format-choice.mjs'
 
 function outputFormat(format) {
   const value = String(format || 'original').toLowerCase()

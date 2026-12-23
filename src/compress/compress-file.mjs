@@ -1,5 +1,5 @@
 import { attachAdvice } from './advice-smart.mjs'
-import { isCancelledError, isHardStopError } from './job-errors.mjs'
+import { isCancelledError, isHardStopError } from '../runtime/job-errors.mjs'
 import { searchAvifCandidates } from './avif-smart.mjs'
 import { resolveCompressionProfile, usesCustomPanel, usesSmartSearch } from './compression-profile.mjs'
 import { avifOptionsForMode, jpegOptionsForMode, webpOptionsForMode } from './encode-options.mjs'
@@ -10,7 +10,7 @@ import {
   PNG_PROBE_COLORS,
   pngSmartNeedsLossless,
 } from './encode-decisions.mjs'
-import { isSvg } from './file-intake.mjs'
+import { isSvg } from '../runtime/file-intake.mjs'
 import { GIF_KEPT_NOTICE } from './gif-frames.mjs'
 import { searchJpegCandidates } from './jpeg-smart.mjs'
 import { keepOriginalIfNotSmaller, outputForOriginalFile } from './output-policy.mjs'

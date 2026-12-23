@@ -8,9 +8,9 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import vm from 'node:vm'
-import { avifEncodeOptions, avifNearBaseline, searchAvifCandidates } from '../src/avif-smart.mjs'
-import { flattenOnWhite } from '../src/jpeg-smart.mjs'
-import { searchWebpCandidates, webpEncodeOptions, webpNearBaseline } from '../src/webp-smart.mjs'
+import { avifEncodeOptions, avifNearBaseline, searchAvifCandidates } from '../src/compress/avif-smart.mjs'
+import { flattenOnWhite } from '../src/compress/jpeg-smart.mjs'
+import { searchWebpCandidates, webpEncodeOptions, webpNearBaseline } from '../src/compress/webp-smart.mjs'
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const require = createRequire(import.meta.url)
@@ -62,7 +62,7 @@ function percentile(values, ratio) {
   return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * ratio) - 1))] || 0
 }
 
-const corpus = JSON.parse(readFileSync(path.join(root, 'local corpus list'), 'utf8'))
+const corpus = JSON.parse(readFileSync(path.join(root, 'docs/archive/phase-3a-corpus.json'), 'utf8'))
   .filter((item) => !item.file.endsWith('sample-b.png'))
 const webpEnc = await load(path.join(root, 'node_modules/@squoosh-kit/webp/dist/wasm/webp/webp_enc.js'), path.join(root, 'node_modules/@squoosh-kit/webp/dist/wasm/webp/webp_enc.wasm'))
 const webpDec = await load(path.join(root, 'node_modules/@squoosh-kit/webp/dist/wasm/webp-dec/webp_dec.js'), path.join(root, 'node_modules/@squoosh-kit/webp/dist/wasm/webp-dec/webp_dec.wasm'))
@@ -171,7 +171,7 @@ for (const category of ['cover', 'text', 'screenshot', 'illustration', 'transpar
   avifJobs.push(...corpus.filter((item) => item.category === category).slice(0, 4))
 }
 if (process.argv.includes('--pad-avif')) {
-  const existing = JSON.parse(readFileSync(path.join(root, 'local result list'), 'utf8'))
+  const existing = JSON.parse(readFileSync(path.join(root, 'docs/archive/phase-3b-results.json'), 'utf8'))
   const have = new Set(existing.avif.rows.map((row) => row.file))
   const pools = ['cover', 'text', 'screenshot', 'illustration', 'transparent'].map((category) => corpus.filter((item) => item.category === category && !have.has(item.file)))
   const jobs = []
@@ -188,15 +188,15 @@ if (process.argv.includes('--pad-avif')) {
   }
   const added = await runFormat(jobs, 'avif', [50, 40, 60], avifEncodeOptions, avifEnc, avifDec, avifNearBaseline, 'avifStrategy', searchAvifCandidates)
   const avif = summarize([...existing.avif.rows, ...added.rows])
-  const listed = JSON.parse(readFileSync(path.join(root, 'local corpus list'), 'utf8'))
-  writeFileSync(path.join(root, 'local result list'), JSON.stringify({ ...existing, avif, note: 'AVIF is a 24-image slice. PIL cannot decode AVIF; this bench uses the decoder shipped with the existing encoder package.' }))
-  writeFileSync(path.join(root, 'local corpus list'), JSON.stringify({ ...listed, avif: [...listed.avif, ...jobs] }, null, 2))
+  const listed = JSON.parse(readFileSync(path.join(root, 'docs/archive/phase-3b-corpus.json'), 'utf8'))
+  writeFileSync(path.join(root, 'docs/archive/phase-3b-results.json'), JSON.stringify({ ...existing, avif, note: 'AVIF is a 24-image slice. PIL cannot decode AVIF; this bench uses the decoder shipped with the existing encoder package.' }))
+  writeFileSync(path.join(root, 'docs/archive/phase-3b-corpus.json'), JSON.stringify({ ...listed, avif: [...listed.avif, ...jobs] }, null, 2))
   console.log(JSON.stringify({ added: jobs.map((job) => path.basename(job.file)), count: avif.count, size: avif.sizeVsBaseline, enc: avif.encodeCount, timeA: avif.timeA, timeC: avif.timeC, ssim: avif.ssimDrop, larger: avif.larger }, null, 2))
 } else {
 const webp = await runFormat(corpus, 'webp', [85, 80, 75], webpEncodeOptions, webpEnc, webpDec, webpNearBaseline, 'webpStrategy', searchWebpCandidates)
 const avif = await runFormat(avifJobs, 'avif', [50, 40, 60], avifEncodeOptions, avifEnc, avifDec, avifNearBaseline, 'avifStrategy', searchAvifCandidates)
 const output = { webp, avif, note: 'AVIF is a 24-image slice. PIL cannot decode AVIF; this bench uses the decoder shipped with the existing encoder package.' }
-writeFileSync(path.join(root, 'local result list'), JSON.stringify(output))
-writeFileSync(path.join(root, 'local corpus list'), JSON.stringify({ webp: corpus.length, avif: avifJobs }, null, 2))
+writeFileSync(path.join(root, 'docs/archive/phase-3b-results.json'), JSON.stringify(output))
+writeFileSync(path.join(root, 'docs/archive/phase-3b-corpus.json'), JSON.stringify({ webp: corpus.length, avif: avifJobs }, null, 2))
 console.log(JSON.stringify({ webp: { count: webp.count, failed: webp.failed, size: webp.sizeVsBaseline, enc: webp.encodeCount, timeA: webp.timeA, timeC: webp.timeC.mean, ssim: webp.ssimDrop, larger: webp.larger }, avif: { count: avif.count, failed: avif.failed, size: avif.sizeVsBaseline, enc: avif.encodeCount, timeA: avif.timeA, timeC: avif.timeC.mean, ssim: avif.ssimDrop, larger: avif.larger } }, null, 2))
 }

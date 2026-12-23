@@ -11,8 +11,8 @@ import { tmpdir } from 'node:os'
 import { deflateSync, crc32 } from 'node:zlib'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { jpegEncodeOptions } from '../src/jpeg-smart.mjs'
-import { webpEncodeOptions } from '../src/webp-smart.mjs'
+import { jpegEncodeOptions } from '../src/compress/jpeg-smart.mjs'
+import { webpEncodeOptions } from '../src/compress/webp-smart.mjs'
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 

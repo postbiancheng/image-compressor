@@ -1,6 +1,6 @@
 # qingya-core
 
-轻压的浏览器端图片分析核心。Phase 1 只包含 `image-analyzer`。编码仍由现有 MozJPEG、ImageQuant、OxiPNG、libwebp、AVIF 和 PNGCrush 完成。
+轻压的浏览器端图片分析核心。编码仍由 MozJPEG、ImageQuant、OxiPNG、libwebp、AVIF 和 PNGCrush 完成。
 
 浏览器里的 JPEG、WebP、PNG 搜索通过 `coreAnalyze` 调用这里的 `analyzeImage`。编码 Worker 不再单独做一次结果被丢掉的预分析。
 

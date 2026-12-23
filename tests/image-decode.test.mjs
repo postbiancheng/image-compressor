@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canvasBlob, HEIC_DECODE_FAILED, HEIC_DECODER_MISSING, readBitmap } from '../src/image-decode.mjs'
+import { canvasBlob, HEIC_DECODE_FAILED, HEIC_DECODER_MISSING, readBitmap } from '../src/runtime/image-decode.mjs'
 
 test('HEIC decoding asks HeicTo for a bitmap', async () => {
   const bitmap = { width: 2, height: 3 }

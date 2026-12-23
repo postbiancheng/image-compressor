@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { codecModuleUrl, encodeTimeoutMs, encoderLabel, pngcrushArgs, pngcrushTimeoutMs } from '../src/codec-config.mjs'
+import { codecModuleUrl, encodeTimeoutMs, encoderLabel, pngcrushArgs, pngcrushTimeoutMs } from '../src/runtime/codec-config.mjs'
 import {
   acceptPaletteEncode,
   isPngcrushTimeout,
@@ -8,7 +8,7 @@ import {
   paletteMeanChannelError,
   pngSmartNeedsLossless,
   qualityScale,
-} from '../src/encode-decisions.mjs'
+} from '../src/compress/encode-decisions.mjs'
 
 test('mime type, quality scale, and encoder labels stay on the old mapping', () => {
   assert.equal(outputMime('webp'), 'image/webp')

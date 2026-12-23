@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createEncoderClient } from '../src/encoder-client.mjs'
-import { runPngcrush } from '../src/pngcrush-client.mjs'
-import { pngcrushArgs } from '../src/codec-config.mjs'
+import { createEncoderClient } from '../src/runtime/encoder-client.mjs'
+import { runPngcrush } from '../src/runtime/pngcrush-client.mjs'
+import { pngcrushArgs } from '../src/runtime/codec-config.mjs'
 
 function fakeWorker() {
   return {

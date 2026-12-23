@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { avifNearBaseline, searchAvifCandidates } from '../src/avif-smart.mjs'
-import { scaleSteps } from '../src/resize-smart.mjs'
-import { searchWebpCandidates, webpNearBaseline } from '../src/webp-smart.mjs'
-import { attachAdvice, suggestAdvice } from '../src/advice-smart.mjs'
+import { avifNearBaseline, searchAvifCandidates } from '../src/compress/avif-smart.mjs'
+import { scaleSteps } from '../src/compress/resize-smart.mjs'
+import { searchWebpCandidates, webpNearBaseline } from '../src/compress/webp-smart.mjs'
+import { attachAdvice, suggestAdvice } from '../src/compress/advice-smart.mjs'
 
 const metrics = (edge, ssim = 0.99, mae = 1) => ({
   ssim, mae, edgeError: edge, blockMaeMax: 4, blockHotRatio: 0.01,

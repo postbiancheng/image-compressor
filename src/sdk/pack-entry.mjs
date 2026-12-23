@@ -1,9 +1,9 @@
 import { createCompressor as create } from './create-compressor.mjs'
 
 export { createReadSettings, targetOutputOf } from './settings.mjs'
-export { COMPRESSION_LEVELS, normalizeLevel, normalizeMode, resolveCompressionProfile } from '../compression-profile.mjs'
-export { nameFor } from '../output-policy.mjs'
-export { resolveAssetBase } from '../asset-base.mjs'
+export { COMPRESSION_LEVELS, normalizeLevel, normalizeMode, resolveCompressionProfile } from '../compress/compression-profile.mjs'
+export { nameFor } from '../compress/output-policy.mjs'
+export { resolveAssetBase } from '../runtime/asset-base.mjs'
 export { SDK_ASSETS } from './index.mjs'
 
 function packagedAssetBase() {

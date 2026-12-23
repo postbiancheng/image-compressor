@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { triggerDownload, zipEntries } from '../src/download-batch.mjs'
+import { triggerDownload, zipEntries } from '../src/app/download-batch.mjs'
 
 test('zip entries rename duplicates in list order', () => {
   const entries = zipEntries([

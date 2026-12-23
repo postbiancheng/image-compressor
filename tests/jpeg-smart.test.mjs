@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { jpegNearBaseline, preferJpeg, searchJpegCandidates } from '../src/jpeg-smart.mjs'
+import { jpegNearBaseline, preferJpeg, searchJpegCandidates } from '../src/compress/jpeg-smart.mjs'
 
 const metrics = (edge, ssim = 0.99, mae = 1) => ({
   ssim, mae, edgeError: edge, p95Error: 8, p99Error: 16, blockMaeMax: 6, blockHotRatio: 0.02,

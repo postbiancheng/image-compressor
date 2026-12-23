@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { avifOptionsForMode, jpegOptionsForMode, webpOptionsForMode } from '../src/encode-options.mjs'
-import { jpegEncodeOptions } from '../src/jpeg-smart.mjs'
-import { webpEncodeOptions } from '../src/webp-smart.mjs'
+import { avifOptionsForMode, jpegOptionsForMode, webpOptionsForMode } from '../src/compress/encode-options.mjs'
+import { jpegEncodeOptions } from '../src/compress/jpeg-smart.mjs'
+import { webpEncodeOptions } from '../src/compress/webp-smart.mjs'
 
 const dirty = { progressive: false, optimize: false, trellis: false, trellisLoops: 1, method: 0, lossless: true, sharpYuv: true, quality: 12, speed: 1 }
 

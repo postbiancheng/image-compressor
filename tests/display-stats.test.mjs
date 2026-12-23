@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { batchSummaryLabel, formatBytes, formatElapsed, formatProgress, resultChangeClass, resultChangeLabel } from '../src/display-stats.mjs'
+import { batchSummaryLabel, formatBytes, formatElapsed, formatProgress, resultChangeClass, resultChangeLabel } from '../src/app/display-stats.mjs'
 
 test('formatBytes keeps the original unit boundaries', () => {
   assert.equal(formatBytes(0), '0 B')

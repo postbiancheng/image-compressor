@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { faintStrokeKeeps, highColorAccepts, photoAccepts, preferCandidate, qualityAccepts, searchPhotoPalette, searchPngCandidates, shouldSkipHigherColor } from '../src/png-smart.mjs'
+import { faintStrokeKeeps, highColorAccepts, photoAccepts, preferCandidate, qualityAccepts, searchPhotoPalette, searchPngCandidates, shouldSkipHigherColor } from '../src/compress/png-smart.mjs'
 
 const metrics = (overrides) => ({
   mae: 1,
