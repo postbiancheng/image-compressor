@@ -53,7 +53,9 @@ const compressor = createCompressor({
 
 打包器会把 `halo-compress.mjs` 编进页面脚本，所以这里必须传 `assetBase`。不要依赖包文件自己的地址。
 
-发布前需要登录 npm，并确认可以使用 `@postbiancheng` 这个范围。本仓库根目录的 `npm run pack:sdk` 只生成安装包，不会自动发布。
+发布走 GitHub Actions。把 `package.json` 版本改成要发布的版本并提交后，推送同名标签，例如版本 `1.1.2` 对应 `v1.1.2`。`.github/workflows/publish.yml` 会检查、打包并用可信发布把 `dist-sdk/` 发到 `@postbiancheng/halo-compress`。这个版本如果已经在 npm 上，就跳过。
+
+第一次启用前，需要在 npm 的 `@postbiancheng/halo-compress` 设置里添加 GitHub Actions 可信发布：仓库 `postbiancheng/image-compressor`，工作流文件 `publish.yml`，并允许 `npm publish`。本仓库不保存 npm 写入令牌。
 
 ## 调用
 

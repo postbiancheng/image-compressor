@@ -1,0 +1,124 @@
+name: publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.83.0
+          targets: wasm32-unknown-unknown
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Use npm with trusted publishing
+        run: |
+          set -euo pipefail
+          npm install -g npm@11
+          node --version
+          npm --version
+          node -e '
+            const npm = require("child_process").execSync("npm --version", { encoding: "utf8" }).trim()
+            const [major, minor, patch] = npm.split(".").map(Number)
+            if (major < 11 || (major === 11 && (minor < 5 || (minor === 5 && patch < 1)))) {
+              throw new Error("可信发布需要 npm 11.5.1 或更高，当前是 " + npm)
+            }
+          '
+
+      - name: Install wasm-bindgen-cli 0.2.129
+        run: |
+          set -euo pipefail
+          url=https://github.com/rustwasm/wasm-bindgen/releases/download/0.2.129/wasm-bindgen-0.2.129-x86_64-unknown-linux-musl.tar.gz
+          curl -fsSL -o /tmp/wasm-bindgen.tgz "$url"
+          echo "82d12bb940e2d4e72e0d5605387fc1b8ca179044e012b620f0ce4e7440e8320e  /tmp/wasm-bindgen.tgz" | sha256sum -c -
+          tar -xzf /tmp/wasm-bindgen.tgz -C /tmp
+          mkdir -p "$HOME/.local/bin"
+          install -m 755 /tmp/wasm-bindgen-0.2.129-x86_64-unknown-linux-musl/wasm-bindgen "$HOME/.local/bin/wasm-bindgen"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/wasm-bindgen" --version
+
+      - name: Check tag matches package version
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::标签 ${GITHUB_REF_NAME} 和 package.json 版本 ${version} 不一致。"
+            exit 1
+          fi
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Rust tests
+        run: npm run core:test
+
+      - name: Rebuild committed WASM
+        run: npm run core:build
+
+      - name: Fail if committed WASM is stale
+        run: |
+          if ! git diff --exit-code -- public/halo-compress-core; then
+            echo "::error::public/halo-compress-core 与当前源码不一致。"
+            exit 1
+          fi
+
+      - name: JavaScript tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: SDK build
+        run: npm run codecs:sync && npm run build:sdk
+
+      - name: SDK package contents
+        run: |
+          npm pack ./dist-sdk --dry-run --json > /tmp/halo-compress-pack.json
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs"
+            const pack = JSON.parse(readFileSync("/tmp/halo-compress-pack.json", "utf8"))[0]
+            const files = new Set(pack.files.map((file) => file.path))
+            for (const name of ["package.json", "halo-compress.mjs", "copy-assets.js", "heic-to.js", "README.md", "LICENSE", "codecs/encoder-worker.js", "halo-compress-core/halo_compress_core_bg.wasm"]) {
+              if (!files.has(name)) throw new Error("npm 包缺少 " + name)
+            }
+            const manifest = JSON.parse(readFileSync("dist-sdk/package.json", "utf8"))
+            if (manifest.name !== "@postbiancheng/halo-compress") {
+              throw new Error("npm 包名不是 @postbiancheng/halo-compress")
+            }
+            if (manifest.version !== process.env.GITHUB_REF_NAME.slice(1)) {
+              throw new Error("SDK 包版本和标签不一致")
+            }
+            if (manifest.bin?.["halo-compress-copy-assets"] !== "copy-assets.js") {
+              throw new Error("npm 包没有保留 halo-compress-copy-assets")
+            }
+          '
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser end-to-end tests
+        run: npm run test:e2e
+
+      - name: Publish SDK if this version is new
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./dist-sdk/package.json').version")
+          if npm view "@postbiancheng/halo-compress@${version}" version >/dev/null 2>&1; then
+            echo "@postbiancheng/halo-compress@${version} 已经发布，跳过。"
+            exit 0
+          fi
+          npm publish ./dist-sdk --access public

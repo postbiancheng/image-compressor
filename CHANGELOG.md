@@ -1,5 +1,9 @@
 # 更新记录
 
+## 1.1.2 — 2026-12-23
+
+- 推送版本标签后，由 GitHub Actions 通过 npm 可信发布 `@postbiancheng/halo-compress`。
+
 ## 1.1.1 — 2026-12-23
 
 - npm 包保留 `halo-compress-copy-assets` 命令。复制脚本改为 `copy-assets.js`，避免发布时被丢掉。

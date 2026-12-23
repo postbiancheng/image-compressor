@@ -59,3 +59,5 @@ npm run core:build
 ## CI
 
 `.github/workflows/ci.yml` 在推送到 `main` 和拉取请求时运行：Rust 测试、重编并核对 `public/halo-compress-core/`、`npm test`、生产构建、SDK 构建，以及 Chromium 端到端测试。
+
+`.github/workflows/publish.yml` 在推送 `v*` 标签时运行同样的检查，然后发布 `@postbiancheng/halo-compress`。标签去掉 `v` 之后必须等于 `package.json` 的版本。发布使用 npm 可信发布，不使用长期令牌。
