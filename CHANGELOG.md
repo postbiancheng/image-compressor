@@ -1,5 +1,9 @@
 # 更新记录
 
+## 1.1.1 — 2026-12-23
+
+- npm 包保留 `halo-compress-copy-assets` 命令。复制脚本改为 `copy-assets.js`，避免发布时被丢掉。
+
 ## 1.1.0 — 2026-12-23
 
 - 产品名称改为 Halo图压，英文名 Halo Compress。SDK 和内部资源名改为 `halo-compress`。

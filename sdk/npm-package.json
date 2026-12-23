@@ -10,14 +10,14 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "halo-compress-copy-assets": "./copy-assets.mjs"
+    "halo-compress-copy-assets": "copy-assets.js"
   },
   "files": [
     "halo-compress.mjs",
     "codecs",
     "halo-compress-core",
     "heic-to.js",
-    "copy-assets.mjs",
+    "copy-assets.js",
     "README.md",
     "THIRD-PARTY.md",
     "example.html",

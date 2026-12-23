@@ -1,6 +1,6 @@
 {
   "name": "halo-compress",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Halo图压：本地图片压缩",
   "private": true,
   "exports": {

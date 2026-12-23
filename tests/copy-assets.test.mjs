@@ -15,9 +15,9 @@ test('halo-compress-copy-assets copies runtime files next to the package', async
   await writeFile(join(pkg, 'codecs', 'encoder-worker.js'), 'worker')
   await writeFile(join(pkg, 'halo-compress-core', 'halo_compress_core_bg.wasm'), 'wasm')
   await writeFile(join(pkg, 'heic-to.js'), 'heic')
-  await cp(new URL('../sdk/copy-assets.mjs', import.meta.url), join(pkg, 'copy-assets.mjs'))
+  await cp(new URL('../sdk/copy-assets.js', import.meta.url), join(pkg, 'copy-assets.js'))
 
-  const result = spawnSync(process.execPath, [join(pkg, 'copy-assets.mjs'), target], { encoding: 'utf8' })
+  const result = spawnSync(process.execPath, [join(pkg, 'copy-assets.js'), target], { encoding: 'utf8' })
   assert.equal(result.status, 0, result.stderr)
   assert.equal(await readFile(join(target, 'codecs', 'encoder-worker.js'), 'utf8'), 'worker')
   assert.equal(await readFile(join(target, 'halo-compress-core', 'halo_compress_core_bg.wasm'), 'utf8'), 'wasm')

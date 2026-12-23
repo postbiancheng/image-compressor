@@ -65,8 +65,12 @@ jobs:
             import { readFileSync } from "node:fs"
             const pack = JSON.parse(readFileSync("/tmp/halo-compress-pack.json", "utf8"))[0]
             const files = new Set(pack.files.map((file) => file.path))
-            for (const name of ["package.json", "halo-compress.mjs", "copy-assets.mjs", "heic-to.js", "README.md", "LICENSE", "codecs/encoder-worker.js", "halo-compress-core/halo_compress_core_bg.wasm"]) {
+            for (const name of ["package.json", "halo-compress.mjs", "copy-assets.js", "heic-to.js", "README.md", "LICENSE", "codecs/encoder-worker.js", "halo-compress-core/halo_compress_core_bg.wasm"]) {
               if (!files.has(name)) throw new Error("npm 包缺少 " + name)
+            }
+            const manifest = JSON.parse(readFileSync("dist-sdk/package.json", "utf8"))
+            if (manifest.bin?.["halo-compress-copy-assets"] !== "copy-assets.js") {
+              throw new Error("npm 包没有保留 halo-compress-copy-assets")
             }
           '
 

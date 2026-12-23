@@ -24,7 +24,7 @@ npm run build:sdk
 - `THIRD-PARTY.md`
 - `example.html`
 - `package.json`
-- `copy-assets.mjs`
+- `copy-assets.js`
 
 服务器需要把 `.mjs` 当作 JavaScript 提供，把 `.wasm` 当作 `application/wasm` 提供。本仓库的 `nginx.conf` 已经这样配置。
 
