@@ -87,9 +87,9 @@ GitHub Actions 会跑 Rust 测试、JavaScript 测试、生产构建、SDK 构�
 | --- | --- |
 | [docs/compression.md](docs/compression.md) | 智能压缩、五级档位、自定义模式 |
 | [docs/sdk.md](docs/sdk.md) | 浏览器 SDK 的接入方式和返回值 |
-| [docs/development.md](docs/development.md) | 目录、构建、Rust 核心、语料基准 |
+| [docs/development.md](docs/development.md) | 目录、构建、测试和 Rust 核心 |
 | [CHANGELOG.md](CHANGELOG.md) | 版本记录 |
-| [docs/archive/](docs/archive/) | 早期阶段报告和基准数据 |
+| [docs/archive/](docs/archive/) | 早期阶段报告 |
 
 ## 协议
 

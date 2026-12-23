@@ -11,7 +11,7 @@ src/sdk/             给页面和其他项目调用的压缩接口
 public/codecs/       从 node_modules 同步的编码器
 public/qingya-core/  已提交的浏览器 WASM
 rust-core/           分析、画质比较和压缩计划
-scripts/             构建、同步和基准脚本
+scripts/             构建和同步脚本
 tests/               单元测试和端到端测试
 docs/                当前文档；早期报告在 docs/archive/
 ```

@@ -127,4 +127,4 @@ C 比 A 更小 / 持平 / 更大：44 / 18 / 6。体积退化的 P95 是 +30%。
 - `rust-core/src/png/strategy.rs`：Phase 2.1 颜色顺序；`suggest_png_phase2` 保留 Phase 2，方便同场对比。
 - `src/png-smart.mjs`：复用、提前停止、不合格补位。`src/main.js` 仍只在开关打开时进入，失败则回到旧流程。
 - Rust 测试 17 个通过。`tests/png-smart.test.mjs` 4 个通过，包括量化抛错和技术故障、以及不合格结果不会标成合格。
-- `local corpus list`、`local result list`。Phase 2 的 68 张原始记录还在 `local result list`。
+- 逐张结果和样本名单不放在仓库里。
