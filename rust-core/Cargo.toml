@@ -1,9 +1,9 @@
 [package]
-name = "qingya-core"
+name = "halo-compress-core"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "QingYa browser-side image analysis core"
+description = "Halo Compress browser-side image analysis core"
 publish = false
 
 [lib]

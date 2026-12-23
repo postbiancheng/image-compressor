@@ -1,4 +1,4 @@
-use qingya_core::{suggest_advice, suggest_avif, suggest_jpeg, suggest_webp, AlphaKind, ImageAnalysis};
+use halo_compress_core::{suggest_advice, suggest_avif, suggest_jpeg, suggest_webp, AlphaKind, ImageAnalysis};
 
 fn analysis(edge: f64, texture: f64, entropy: f64, kind: &'static str) -> ImageAnalysis {
     ImageAnalysis {

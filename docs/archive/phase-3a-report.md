@@ -19,7 +19,7 @@
 
 - `rust-core/src/jpeg/strategy.rs`：按纹理和边缘密度给出最多 3 个质量，85 永远排在第一位。
 - `src/jpeg-smart.mjs`：编码、解码、和 Q85 比较，并在不合格时停止更低质量。
-- `src/qingya-features.js`：新增 `jpegOptimizer: false`。
+- `src/halo-compress-features.js`：新增 `jpegOptimizer: false`。
 - `src/main.js`：只有标准 JPEG 且开关打开时才走智能流程。编码抛错会回到原来的质量 85。
 - 测试：`rust-core/tests/jpeg.rs`、`tests/jpeg-smart.test.mjs`。
 - 逐张结果和样本名单不放在仓库里。

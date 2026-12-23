@@ -146,7 +146,7 @@ test('a failed JPEG search falls back to fixed settings and keeps the notice', a
     io: { coreJpegPlan: async () => { throw new Error('wasm') } },
   })
   const output = await env.run(fileOf('photo.jpg', 100, 'image/jpeg'))
-  assert.equal(output.qingyaNotice, '智能压缩不可用，已改用固定参数')
+  assert.equal(output.haloNotice, '智能压缩不可用，已改用固定参数')
   assert.deepEqual(env.wasmCalls[0].options, jpegOptionsForMode('smart', 85))
 })
 
@@ -358,7 +358,7 @@ test('a PNG smart failure still probes palettes and records the notice', async (
     io: { corePlan: async () => { throw new Error('plan') }, paletteError: async () => 1 },
   })
   const output = await env.run(fileOf('a.png', 100, 'image/png'))
-  assert.equal(output.qingyaNotice, '智能压缩不可用，已改用固定参数')
+  assert.equal(output.haloNotice, '智能压缩不可用，已改用固定参数')
   assert.deepEqual(env.pngCalls.filter((call) => call[0] === 'encode').map((call) => call[1]), [64, 16, 4])
   assert.equal(env.pngCalls.some((call) => call[0] === 'optimise'), true)
   assert.equal(output.size, 4)
@@ -479,7 +479,7 @@ test('keeping an animated GIF returns the original container and does not encode
   const env = harness({ keepGifOriginal: () => true })
   const output = await env.run(source)
   assert.equal(output.type, 'image/gif')
-  assert.equal(output.qingyaNotice, '已保留原 GIF 动图')
+  assert.equal(output.haloNotice, '已保留原 GIF 动图')
   assert.equal(await output.text(), 'GIF89a-kept')
   assert.equal(env.ctx.draws, 0)
   assert.equal(env.wasmCalls.length, 0)
@@ -488,13 +488,13 @@ test('keeping an animated GIF returns the original container and does not encode
 test('advice is copied onto the bytes that are returned', async () => {
   const env = harness({ state: { features: { ...features, compressionAdvisor: true } } })
   const output = await env.run(fileOf('photo.jpg', 100, 'image/jpeg'))
-  assert.deepEqual(output.qingyaAdvice, { format: 'jpeg', quality: 80 })
+  assert.deepEqual(output.haloAdvice, { format: 'jpeg', quality: 80 })
 
   const broken = harness({
     state: { features: { ...features, compressionAdvisor: true } },
     io: { coreAdvise: async () => { throw new Error('advice') } },
   })
   const still = await broken.run(fileOf('photo.jpg', 100, 'image/jpeg'))
-  assert.equal(still.qingyaAdvice, undefined)
+  assert.equal(still.haloAdvice, undefined)
   assert.equal(still.size, 8)
 })

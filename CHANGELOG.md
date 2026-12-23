@@ -1,5 +1,12 @@
 # 更新记录
 
+## 1.1.0 — 2026-12-23
+
+- 产品名称改为 Halo图压，英文名 Halo Compress。SDK 和内部资源名改为 `halo-compress`。
+- 产品简介改为本地图片压缩。当前版本是网页版。
+- SDK 可以按静态目录或 npm 包接入。npm 包名是 `@postbiancheng/halo-compress`。
+- 提交 WASM 时，有 Docker 的机器按 CI 使用的 Linux 环境重编，避免 macOS 产物和 CI 对不上。
+
 ## 1.0.0 — 2026-12-23
 
 首个准备发布的版本。

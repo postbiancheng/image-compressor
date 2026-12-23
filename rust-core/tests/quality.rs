@@ -1,4 +1,4 @@
-use qingya_core::{acceptable, analyze_rgba, compare_rgba, suggest_png, suggest_png_phase2, AnalyzeError};
+use halo_compress_core::{acceptable, analyze_rgba, compare_rgba, suggest_png, suggest_png_phase2, AnalyzeError};
 
 fn solid(width: u32, height: u32, pixel: [u8; 4]) -> Vec<u8> {
     let mut data = vec![0u8; (width as usize) * (height as usize) * 4];

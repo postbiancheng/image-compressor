@@ -9,13 +9,13 @@ const version = spawnSync('wasm-bindgen', ['--version'], { encoding: 'utf8' })
 const reported = `${version.stdout || ''}${version.stderr || ''}`.trim()
 if (version.status !== 0 || !reported.includes(expectedBindgen)) {
   console.error(`需要 wasm-bindgen-cli ${expectedBindgen}，当前是：${reported || '未安装'}`)
-  console.error('安装后重新运行 npm run core:build，并把 public/qingya-core/ 一并提交。')
+  console.error('安装后重新运行 npm run core:build，并把 public/halo-compress-core/ 一并提交。')
   process.exit(1)
 }
 
 const env = {
   ...process.env,
-  RUSTFLAGS: [`--remap-path-prefix ${root}=/qingya`, process.env.RUSTFLAGS].filter(Boolean).join(' '),
+  RUSTFLAGS: [`--remap-path-prefix ${root}=/halo-compress`, process.env.RUSTFLAGS].filter(Boolean).join(' '),
 }
 
 function run(command, args) {
@@ -36,6 +36,6 @@ run('wasm-bindgen', [
   '--target',
   'web',
   '--out-dir',
-  'public/qingya-core',
-  'rust-core/target/wasm32-unknown-unknown/release/qingya_core.wasm',
+  'public/halo-compress-core',
+  'rust-core/target/wasm32-unknown-unknown/release/halo_compress_core.wasm',
 ])

@@ -1,12 +1,12 @@
-# qingya-core
+# halo-compress-core
 
-轻压的浏览器端图片分析核心。编码仍由 MozJPEG、ImageQuant、OxiPNG、libwebp、AVIF 和 PNGCrush 完成。
+Halo图压的浏览器端图片分析核心。编码仍由 MozJPEG、ImageQuant、OxiPNG、libwebp、AVIF 和 PNGCrush 完成。
 
 浏览器里的 JPEG、WebP、PNG 搜索通过 `coreAnalyze` 调用这里的 `analyzeImage`。编码 Worker 不再单独做一次结果被丢掉的预分析。
 
 ## 构建
 
-需要 Rust 1.83.0（见仓库根目录的 `rust-toolchain.toml`）、`wasm32-unknown-unknown`，以及 wasm-bindgen-cli 0.2.129。`npm run core:build` 会检查 CLI 版本，并用固定路径重映射生成 `public/qingya-core/`。
+需要 Rust 1.83.0（见仓库根目录的 `rust-toolchain.toml`）、`wasm32-unknown-unknown`，以及 wasm-bindgen-cli 0.2.129。`npm run core:build` 会检查 CLI 版本，并用固定路径重映射生成 `public/halo-compress-core/`。
 
 ```bash
 npm run core:test
@@ -14,9 +14,9 @@ npm run core:build
 npm run core:bench
 ```
 
-`npm run core:build` 把浏览器包写到 `public/qingya-core/`。`npm install` 启用的 pre-commit 钩子会在暂存区包含 Rust 输入时重编并要求把 `public/qingya-core/` 一并暂存。Node 基准包在 `rust-core/pkg-node/`，由 `scripts/bench-analyzer.mjs` 使用。
+`npm run core:build` 把浏览器包写到 `public/halo-compress-core/`。`npm install` 启用的 pre-commit 钩子会在暂存区包含 Rust 输入时重编并要求把 `public/halo-compress-core/` 一并暂存。Node 基准包在 `rust-core/pkg-node/`，由 `scripts/bench-analyzer.mjs` 使用。
 
-当前浏览器包体积：`qingya_core_bg.wasm` 约 43 KB（未再跑 wasm-opt）。
+当前浏览器包体积：`halo_compress_core_bg.wasm` 约 69 KB（未再跑 wasm-opt）。
 
 ## 指标
 

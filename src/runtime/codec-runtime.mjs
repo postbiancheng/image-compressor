@@ -7,7 +7,7 @@ import { createPngCodecClient } from './png-codec-client.mjs'
 import { runPngcrush } from './pngcrush-client.mjs'
 
 /**
- * Browser codecs, workers, and qingya-core.
+ * Browser codecs, workers, and halo-compress-core.
  * Asset URLs follow assetBase so another page can host the same files.
  */
 export function createBrowserRuntime(options = {}) {
@@ -32,7 +32,7 @@ export function createBrowserRuntime(options = {}) {
     createWorker: () => new Worker(new URL('codecs/png/png-worker.js', assetBase), { type: 'module' }),
   })
   const core = createCoreClient({
-    createWorker: () => new Worker(new URL('codecs/qingya-worker.js', assetBase), { type: 'module' }),
+    createWorker: () => new Worker(new URL('codecs/halo-compress-worker.js', assetBase), { type: 'module' }),
   })
   const crushUrls = pngcrushAssetUrls(assetBase)
   const pngcrush = (file, bruteForce, signal) => runPngcrush(file, bruteForce, {

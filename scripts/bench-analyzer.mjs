@@ -25,7 +25,7 @@ function buffer(width, height, kind) {
   return data
 }
 
-// Current 轻压 quality scan: about 8000 pixels, three channels, absolute difference.
+// Current Halo图压 quality scan: about 8000 pixels, three channels, absolute difference.
 function baselinePaletteScan(pixels) {
   const stride = Math.max(4, Math.floor(pixels.length / 4 / 8000) * 4)
   let sum = 0
@@ -75,7 +75,7 @@ if (native.status !== 0) {
 }
 
 try {
-  const wasm = require(path.join(root, 'rust-core/pkg-node/qingya_core.js'))
+  const wasm = require(path.join(root, 'rust-core/pkg-node/halo_compress_core.js'))
   for (const [kind, width, height] of cases) {
     const data = buffer(width, height, kind)
     const rounds = 5

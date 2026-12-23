@@ -44,8 +44,8 @@ jobs:
 
       - name: Fail if committed WASM is stale
         run: |
-          if ! git diff --exit-code -- public/qingya-core; then
-            echo "::error::public/qingya-core 与当前源码不一致。请在本机安装 Rust 1.83.0 和 wasm-bindgen-cli 0.2.129，运行 npm run core:build，然后提交 public/qingya-core/。"
+          if ! git diff --exit-code -- public/halo-compress-core; then
+            echo "::error::public/halo-compress-core 与当前源码不一致。请在本机安装 Rust 1.83.0 和 wasm-bindgen-cli 0.2.129，运行 npm run core:build，然后提交 public/halo-compress-core/。"
             exit 1
           fi
 
@@ -57,6 +57,18 @@ jobs:
 
       - name: SDK build
         run: npm run codecs:sync && npm run build:sdk
+
+      - name: SDK package contents
+        run: |
+          npm pack ./dist-sdk --dry-run --json > /tmp/halo-compress-pack.json
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs"
+            const pack = JSON.parse(readFileSync("/tmp/halo-compress-pack.json", "utf8"))[0]
+            const files = new Set(pack.files.map((file) => file.path))
+            for (const name of ["package.json", "halo-compress.mjs", "copy-assets.mjs", "heic-to.js", "README.md", "LICENSE", "codecs/encoder-worker.js", "halo-compress-core/halo_compress_core_bg.wasm"]) {
+              if (!files.has(name)) throw new Error("npm 包缺少 " + name)
+            }
+          '
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium

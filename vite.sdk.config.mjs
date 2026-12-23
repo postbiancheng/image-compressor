@@ -8,7 +8,7 @@ export default defineConfig({
     lib: {
       entry: 'src/sdk/pack-entry.mjs',
       formats: ['es'],
-      fileName: () => 'qingya.mjs',
+      fileName: () => 'halo-compress.mjs',
     },
     rollupOptions: {
       output: {

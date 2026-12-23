@@ -11,6 +11,6 @@ export function suggestAdvice(analysis) {
 export async function attachAdvice(enabled, result, advise) {
   if (!enabled || !result) return result
   const advice = await advise()
-  if (advice) result.qingyaAdvice = advice
+  if (advice) result.haloAdvice = advice
   return result
 }

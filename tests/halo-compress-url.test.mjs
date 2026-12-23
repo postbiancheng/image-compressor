@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { resolveQingyaWasmUrl } from '../src/runtime/qingya-url.mjs'
+import { resolveHaloCompressWasmUrl } from '../src/runtime/halo-compress-url.mjs'
 
-test('qingya-core is resolved next to the page, not at the site root', () => {
+test('halo-compress-core is resolved next to the page, not at the site root', () => {
   assert.equal(
-    resolveQingyaWasmUrl('https://example.com/tools/qingya/index.html'),
-    'https://example.com/tools/qingya/qingya-core/qingya_core.js',
+    resolveHaloCompressWasmUrl('https://example.com/tools/halo-compress/index.html'),
+    'https://example.com/tools/halo-compress/halo-compress-core/halo_compress_core.js',
   )
   assert.equal(
-    resolveQingyaWasmUrl('file:///home/user/dist/index.html'),
-    'file:///home/user/dist/qingya-core/qingya_core.js',
+    resolveHaloCompressWasmUrl('file:///home/user/dist/index.html'),
+    'file:///home/user/dist/halo-compress-core/halo_compress_core.js',
   )
-  assert.equal(resolveQingyaWasmUrl('https://example.com/tools/qingya/index.html').includes('/qingya-core/'), true)
-  assert.equal(resolveQingyaWasmUrl('https://example.com/tools/qingya/').startsWith('https://example.com/qingya-core/'), false)
+  assert.equal(resolveHaloCompressWasmUrl('https://example.com/tools/halo-compress/index.html').includes('/halo-compress-core/'), true)
+  assert.equal(resolveHaloCompressWasmUrl('https://example.com/tools/halo-compress/').startsWith('https://example.com/halo-compress-core/'), false)
 })

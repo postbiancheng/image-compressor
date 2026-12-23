@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-sdk/
+*.tgz
 offline/
 standalone/
 rust-core/target/
@@ -11,6 +12,8 @@ rust-core/target/
 public/samples/
 .corpus/
 轻压-双击离线版.html
+Halo图压-双击离线版.html
+.cache/
 .vite/
 *.local
 test-results/

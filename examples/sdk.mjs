@@ -4,7 +4,7 @@
  *   npm run build:sdk
  *   # serve dist-sdk/, then open example.html
  */
-import { createCompressor } from '../dist-sdk/qingya.mjs'
+import { createCompressor } from '../dist-sdk/halo-compress.mjs'
 
 const compressor = createCompressor({
   assetBase: new URL('../dist-sdk/', import.meta.url),

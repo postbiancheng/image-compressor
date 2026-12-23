@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuild public/qingya-core when staged Rust inputs change, and refuse the
+# Rebuild public/halo-compress-core when staged Rust inputs change, and refuse the
 # commit if those generated files are not staged too.
 set -eu
 
@@ -27,15 +27,15 @@ if [ "$touched" -eq 0 ]; then
   exit 0
 fi
 
-if [ "${QINGYA_SKIP_WASM_CHECK:-}" = "1" ]; then
-  echo "qingya: 已跳过 WASM 检查（QINGYA_SKIP_WASM_CHECK=1）。" >&2
+if [ "${HALO_COMPRESS_SKIP_WASM_CHECK:-}" = "1" ]; then
+  echo "halo-compress: 已跳过 WASM 检查（HALO_COMPRESS_SKIP_WASM_CHECK=1）。" >&2
   exit 0
 fi
 
 install_help() {
   cat >&2 <<'EOF'
 
-需要这套固定工具链才能重编 public/qingya-core/：
+需要这套固定工具链才能重编 public/halo-compress-core/：
   Rust 1.83.0（见 rust-toolchain.toml）
   wasm32-unknown-unknown
   wasm-bindgen-cli 0.2.129
@@ -51,12 +51,12 @@ install_help() {
 
 装好后执行：
   npm run core:build
-  git add public/qingya-core
+  git add public/halo-compress-core
 
 跳过这次检查：
   git commit --no-verify
   或
-  QINGYA_SKIP_WASM_CHECK=1 git commit
+  HALO_COMPRESS_SKIP_WASM_CHECK=1 git commit
 EOF
 }
 
@@ -111,25 +111,32 @@ case $bindgen_ver in
     ;;
 esac
 
-echo "qingya: 暂存区改了 Rust 输入，正在运行 npm run core:build ..."
-if ! npm run core:build; then
+echo "halo-compress: 暂存区改了 Rust 输入，正在重编 public/halo-compress-core/ ..."
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  echo "halo-compress: 使用 Linux amd64 环境，以便和 CI 核对同一份 WASM。"
+  if ! sh scripts/core-build-linux.sh; then
+    echo "提交被拒绝：Linux 环境重编 public/halo-compress-core/ 失败。" >&2
+    echo "跳过这次检查：git commit --no-verify 或 HALO_COMPRESS_SKIP_WASM_CHECK=1 git commit" >&2
+    exit 1
+  fi
+elif ! npm run core:build; then
   echo "提交被拒绝：npm run core:build 失败。" >&2
-  echo "跳过这次检查：git commit --no-verify 或 QINGYA_SKIP_WASM_CHECK=1 git commit" >&2
+  echo "跳过这次检查：git commit --no-verify 或 HALO_COMPRESS_SKIP_WASM_CHECK=1 git commit" >&2
   exit 1
 fi
 
 diff_status=0
-git diff --exit-code -- public/qingya-core >/dev/null || diff_status=$?
-untracked=$(git ls-files --others --exclude-standard -- public/qingya-core)
+git diff --exit-code -- public/halo-compress-core >/dev/null || diff_status=$?
+untracked=$(git ls-files --others --exclude-standard -- public/halo-compress-core)
 if [ "$diff_status" -ne 0 ] || [ -n "$untracked" ]; then
-  echo "提交被拒绝：重编后的 public/qingya-core/ 与暂存内容不一致。" >&2
+  echo "提交被拒绝：重编后的 public/halo-compress-core/ 与暂存内容不一致。" >&2
   echo "请把重编结果加入暂存区后重新提交：" >&2
-  echo "  git add public/qingya-core" >&2
-  git diff --stat -- public/qingya-core >&2 || true
+  echo "  git add public/halo-compress-core" >&2
+  git diff --stat -- public/halo-compress-core >&2 || true
   if [ -n "$untracked" ]; then
     echo "未跟踪文件：" >&2
     printf '%s\n' "$untracked" >&2
   fi
-  echo "跳过这次检查：git commit --no-verify 或 QINGYA_SKIP_WASM_CHECK=1 git commit" >&2
+  echo "跳过这次检查：git commit --no-verify 或 HALO_COMPRESS_SKIP_WASM_CHECK=1 git commit" >&2
   exit 1
 fi

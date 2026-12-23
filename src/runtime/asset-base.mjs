@@ -1,4 +1,4 @@
-/** Resolve the folder that holds codecs/, qingya-core/, and heic-to.js. */
+/** Resolve the folder that holds codecs/, halo-compress-core/, and heic-to.js. */
 
 export function withTrailingSlash(href) {
   const value = String(href || '')

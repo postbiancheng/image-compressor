@@ -1,4 +1,4 @@
-use qingya_core::{analyze_rgba, AlphaKind, AnalyzeError};
+use halo_compress_core::{analyze_rgba, AlphaKind, AnalyzeError};
 
 fn fill(width: u32, height: u32, pixel: impl Fn(u32, u32) -> [u8; 4]) -> Vec<u8> {
     let mut data = vec![0u8; (width as usize) * (height as usize) * 4];
@@ -81,7 +81,7 @@ fn horizontal_ramp_has_gradient_signal() {
 fn large_sample_stays_within_budget() {
     let data = vec![255u8; 2000 * 1500 * 4];
     let analysis = analyze_rgba(&data, 2000, 1500).unwrap();
-    assert!(analysis.sampled_pixels as u64 <= qingya_core::SAMPLE_BUDGET + 1);
+    assert!(analysis.sampled_pixels as u64 <= halo_compress_core::SAMPLE_BUDGET + 1);
     assert_eq!(analysis.color_count_estimate, 1);
 }
 

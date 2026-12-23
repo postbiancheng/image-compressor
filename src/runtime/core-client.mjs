@@ -5,7 +5,7 @@ function copyPixels(pixels) {
   return new Uint8Array(pixels)
 }
 
-/** qingya-core analyze / compare / plan on a worker. */
+/** halo-compress-core analyze / compare / plan on a worker. */
 export function createCoreClient({
   createWorker,
   scheduleTimeout = setTimeout,

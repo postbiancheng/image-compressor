@@ -1,4 +1,4 @@
-/* @ts-self-types="./qingya_core.d.ts" */
+/* @ts-self-types="./halo_compress_core.d.ts" */
 
 export class AdviceView {
     static __wrap(ptr) {
@@ -843,7 +843,7 @@ function __wbg_get_imports() {
     };
     return {
         __proto__: null,
-        "./qingya_core_bg.js": import0,
+        "./halo_compress_core_bg.js": import0,
     };
 }
 
@@ -1072,7 +1072,7 @@ async function __wbg_init(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = new URL('qingya_core_bg.wasm', import.meta.url);
+        module_or_path = new URL('halo_compress_core_bg.wasm', import.meta.url);
     }
     const imports = __wbg_get_imports();
 

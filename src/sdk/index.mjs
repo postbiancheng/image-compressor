@@ -5,4 +5,4 @@ export { nameFor } from '../compress/output-policy.mjs'
 export { resolveAssetBase } from '../runtime/asset-base.mjs'
 
 /** Files a host page must serve next to assetBase. */
-export const SDK_ASSETS = ['codecs/', 'qingya-core/', 'heic-to.js']
+export const SDK_ASSETS = ['codecs/', 'halo-compress-core/', 'heic-to.js']

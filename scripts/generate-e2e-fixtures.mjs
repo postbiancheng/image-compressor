@@ -20,7 +20,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 async function loadCodec(jsName, wasmName) {
   globalThis.self = globalThis
   if (!globalThis.location) globalThis.location = { href: 'http://127.0.0.1/codec.mjs' }
-  const dir = mkdtempSync(join(tmpdir(), 'qingya-codec-'))
+  const dir = mkdtempSync(join(tmpdir(), 'halo-compress-codec-'))
   const script = join(dir, 'codec.mjs')
   writeFileSync(script, readFileSync(join(repoRoot, 'public', 'codecs', jsName)))
   const factory = (await import(pathToFileURL(script).href)).default

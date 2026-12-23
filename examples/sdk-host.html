@@ -2,14 +2,14 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <title>轻压 SDK 示例</title>
+  <title>Halo图压 SDK 示例</title>
 </head>
 <body>
-  <p>选择一张图片，用智能压缩处理。请通过静态服务器打开本页，并保证同目录下有 qingya.mjs、codecs/、qingya-core/ 和 heic-to.js。</p>
+  <p>选择一张图片，用智能压缩处理。请通过静态服务器打开本页，并保证同目录下有 halo-compress.mjs、codecs/、halo-compress-core/ 和 heic-to.js。</p>
   <input id="file" type="file" accept="image/*">
   <pre id="out">等待选择图片</pre>
   <script type="module">
-    import { createCompressor } from './qingya.mjs'
+    import { createCompressor } from './halo-compress.mjs'
 
     const compressor = createCompressor()
     const output = document.getElementById('out')

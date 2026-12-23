@@ -22,7 +22,7 @@
 
 ## 智能压缩
 
-开关在 `src/compress/qingya-features.mjs`。
+开关在 `src/compress/halo-compress-features.mjs`。
 
 | 开关 | 默认 | 作用 |
 | --- | --- | --- |

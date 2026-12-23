@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use qingya_core::analyze_rgba;
+use halo_compress_core::analyze_rgba;
 
 fn buffer(width: u32, height: u32, kind: &str) -> Vec<u8> {
     let mut data = vec![0u8; (width as usize) * (height as usize) * 4];

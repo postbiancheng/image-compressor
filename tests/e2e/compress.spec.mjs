@@ -10,7 +10,7 @@ import { noisyPng } from './raw-png.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const fixtures = join(here, 'fixtures')
 const golden = JSON.parse(readFileSync(join(here, 'standard-sha256.json'), 'utf8'))
-const bigPngPath = join(tmpdir(), 'qingya-responsive.png')
+const bigPngPath = join(tmpdir(), 'halo-compress-responsive.png')
 
 const batch = [
   { path: 'photo.png', label: 'photo.png', out: 'photo.png', kind: 'png', shrink: 0.1 },
@@ -152,7 +152,7 @@ test.beforeAll(() => {
 test.beforeEach(async ({ page }) => {
   page.__problems = await installHooks(page)
   await page.goto('/')
-  await expect(page).toHaveTitle('轻压 · 图片压缩')
+  await expect(page).toHaveTitle('Halo图压 · 图片压缩')
 })
 
 test.afterEach(async ({ page }) => {
@@ -337,7 +337,7 @@ test('an animated GIF keeps only the first frame unless the original is kept', a
 })
 
 test('an undecodable HEIC explains why and what to do', async ({ page }) => {
-  const heicPath = join(tmpdir(), 'qingya-bad.heic')
+  const heicPath = join(tmpdir(), 'halo-compress-bad.heic')
   writeFileSync(heicPath, Buffer.from('not-a-heic-image'))
   await page.locator('input.native-picker').setInputFiles(heicPath)
   const row = page.locator('article.file-row')

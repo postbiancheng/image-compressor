@@ -21,7 +21,7 @@ function fakeRuntime() {
   const calls = { disposed: 0, heic: 0 }
   return {
     calls,
-    assetBase: 'https://cdn.example.com/qingya/',
+    assetBase: 'https://cdn.example.com/halo-compress/',
     encoder: {
       wasmBlob: async () => new Blob([new Uint8Array(4)], { type: 'image/jpeg' }),
     },
@@ -98,7 +98,7 @@ test('createCompressor returns a named blob and can be disposed', async () => {
   assert.equal(result.originalSize, 20)
   assert.equal(result.size, 4)
   assert.equal(result.keptOriginal, false)
-  assert.equal(compressor.assetBase, 'https://cdn.example.com/qingya/')
+  assert.equal(compressor.assetBase, 'https://cdn.example.com/halo-compress/')
   compressor.dispose()
   assert.equal(runtime.calls.disposed, 1)
 })
@@ -137,7 +137,7 @@ test('compressAll reports each file and the packaged asset list stays explicit',
   )
   assert.deepEqual(results.map((item) => item.name), ['a.jpg', 'b.jpg'])
   assert.deepEqual(seen, ['a.jpg', 'b.jpg'])
-  assert.deepEqual(SDK_ASSETS, ['codecs/', 'qingya-core/', 'heic-to.js'])
+  assert.deepEqual(SDK_ASSETS, ['codecs/', 'halo-compress-core/', 'heic-to.js'])
 })
 
 test('SVG compression uses the injected optimizer', async () => {

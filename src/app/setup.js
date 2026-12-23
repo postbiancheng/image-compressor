@@ -295,7 +295,7 @@ export function setupApp() {
               url: URL.createObjectURL(blob),
               name: result.name,
             }
-            item.notice = item.animated ? (keptGif ? GIF_KEPT_NOTICE : GIF_FIRST_FRAME_NOTICE) : (result.notice || blob.qingyaNotice || '')
+            item.notice = item.animated ? (keptGif ? GIF_KEPT_NOTICE : GIF_FIRST_FRAME_NOTICE) : (result.notice || blob.haloNotice || '')
             item.status = 'done'
             item.stage = ''
           }

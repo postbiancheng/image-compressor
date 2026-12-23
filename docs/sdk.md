@@ -1,6 +1,6 @@
 # 浏览器 SDK
 
-轻压的压缩能力可以单独接到其他页面。轻压页面本身也走同一套 `createCompressor`。
+Halo图压的压缩能力可以单独接到其他页面。Halo图压页面本身也走同一套 `createCompressor`。
 
 这是浏览器接口，需要页面环境、Canvas 和 Worker。图片在当前浏览器里压缩，不经过服务器。
 
@@ -11,31 +11,57 @@ npm run codecs:sync
 npm run build:sdk
 ```
 
-`npm run build:sdk` 生成 `dist-sdk/`，并把这份说明复制成 `dist-sdk/README.md`。把整个目录放到宿主项目能访问的静态路径，例如 `/vendor/qingya/`。宿主页面和这些文件需要同源，因为 Worker 和 WASM 都从这里加载。
+`npm run build:sdk` 生成 `dist-sdk/`，并把这份说明复制成 `dist-sdk/README.md`。把整个目录放到宿主项目能访问的静态路径，例如 `/vendor/halo-compress/`。宿主页面和这些文件需要同源，因为 Worker 和 WASM 都从这里加载。
 
 目录内容：
 
-- `qingya.mjs`
+- `halo-compress.mjs`
 - `codecs/`
-- `qingya-core/`
+- `halo-compress-core/`
 - `heic-to.js`
 - `LICENSE`
 - `README.md`
+- `THIRD-PARTY.md`
 - `example.html`
+- `package.json`
+- `copy-assets.mjs`
 
 服务器需要把 `.mjs` 当作 JavaScript 提供，把 `.wasm` 当作 `application/wasm` 提供。本仓库的 `nginx.conf` 已经这样配置。
 
-不传 `assetBase` 时，打包后的 `qingya.mjs` 从自己所在目录加载 `codecs/`、`qingya-core/` 和 `heic-to.js`。如果脚本地址和这些文件不在同一目录，再传入 `assetBase`。
+不传 `assetBase` 时，打包后的 `halo-compress.mjs` 从自己所在目录加载 `codecs/`、`halo-compress-core/` 和 `heic-to.js`。如果脚本地址和这些文件不在同一目录，再传入 `assetBase`。
 
 也可以直接引用仓库里的 `src/sdk/index.mjs`。这时默认从当前页面目录查找上述资源。
+
+## 通过 npm 安装
+
+页面工程继续保持私有。对外发布的是 `dist-sdk/` 这个浏览器包，包名是 `@postbiancheng/halo-compress`。
+
+```bash
+npm install @postbiancheng/halo-compress
+npx halo-compress-copy-assets public/halo-compress
+```
+
+`halo-compress-copy-assets` 会把 `codecs/`、`halo-compress-core/` 和 `heic-to.js` 复制到目标目录。页面或打包器从 npm 包导入接口，编码器仍从同源静态目录加载：
+
+```js
+import { createCompressor } from '@postbiancheng/halo-compress'
+
+const compressor = createCompressor({
+  assetBase: '/halo-compress/',
+})
+```
+
+打包器会把 `halo-compress.mjs` 编进页面脚本，所以这里必须传 `assetBase`。不要依赖包文件自己的地址。
+
+发布前需要登录 npm，并确认可以使用 `@postbiancheng` 这个范围。本仓库根目录的 `npm run pack:sdk` 只生成安装包，不会自动发布。
 
 ## 调用
 
 ```js
-import { createCompressor } from '/vendor/qingya/qingya.mjs'
+import { createCompressor } from '/vendor/halo-compress/halo-compress.mjs'
 
 const compressor = createCompressor({
-  assetBase: '/vendor/qingya/',
+  assetBase: '/vendor/halo-compress/',
 })
 
 const result = await compressor.compress(file, {

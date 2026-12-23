@@ -18,9 +18,9 @@ test('the png worker keeps codec bundles from replacing its message handler', as
   assert.match(source, /\.\/index\.mjs/)
 })
 
-test('the qingya worker loads the local wasm glue', async () => {
-  const source = await readFile(new URL('../public/codecs/qingya-worker.js', import.meta.url), 'utf8')
-  assert.match(source, /\.\.\/qingya-core\/qingya_core\.js/)
+test('the halo-compress worker loads the local wasm glue', async () => {
+  const source = await readFile(new URL('../public/codecs/halo-compress-worker.js', import.meta.url), 'utf8')
+  assert.match(source, /\.\.\/halo-compress-core\/halo_compress_core\.js/)
   assert.match(source, /analyzeImage/)
   assert.match(source, /compareImages/)
   assert.match(source, /pngStrategy/)

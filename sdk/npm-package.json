@@ -1,0 +1,47 @@
+{
+  "name": "@postbiancheng/halo-compress",
+  "version": "0.0.0",
+  "description": "Halo图压浏览器 SDK：本地图片压缩",
+  "type": "module",
+  "main": "./halo-compress.mjs",
+  "exports": {
+    ".": "./halo-compress.mjs",
+    "./halo-compress.mjs": "./halo-compress.mjs",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "halo-compress-copy-assets": "./copy-assets.mjs"
+  },
+  "files": [
+    "halo-compress.mjs",
+    "codecs",
+    "halo-compress-core",
+    "heic-to.js",
+    "copy-assets.mjs",
+    "README.md",
+    "THIRD-PARTY.md",
+    "example.html",
+    "LICENSE"
+  ],
+  "keywords": [
+    "halo-compress",
+    "halo-image",
+    "png",
+    "jpeg",
+    "webp",
+    "avif"
+  ],
+  "author": "BianCheng",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/postbiancheng/image-compressor.git"
+  },
+  "homepage": "https://github.com/postbiancheng/image-compressor#给其他项目用",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

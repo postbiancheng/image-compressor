@@ -1,4 +1,4 @@
-import * as core from '../qingya-core/qingya_core.js'
+import * as core from '../halo-compress-core/halo_compress_core.js'
 
 let ready = null
 

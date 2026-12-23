@@ -1,6 +1,6 @@
-# 轻压（image-compressor）
+# Halo图压（Halo Compress）
 
-浏览器本地图片压缩工具。图片在本机编码，不上传到服务器。默认使用智能压缩：在画质门槛内继续缩小 JPEG、WebP 和 PNG。另外提供五级压缩档位和自定义参数。
+本地图片压缩，不上传到服务器。当前是网页版，之后会再做客户端。默认使用智能压缩：在画质门槛内继续缩小 JPEG、WebP 和 PNG。另外提供五级压缩档位和自定义参数。
 
 本仓库采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)。第三方编码器和依赖仍按其各自协议分发，见 [docs/third-party.md](docs/third-party.md)。
 
@@ -50,13 +50,13 @@ npm run codecs:sync
 npm run build:sdk
 ```
 
-把整个 `dist-sdk/` 放到宿主项目能访问的静态目录，例如 `/vendor/qingya/`。目录里需要同时有 `qingya.mjs`、`codecs/`、`qingya-core/` 和 `heic-to.js`。Worker、WASM 和 HEIC 解码器都按这个目录解析，宿主页面和这些文件需要同源。打包结果里的 `README.md` 和 `example.html` 就是接入说明和可运行示例。
+把整个 `dist-sdk/` 放到宿主项目能访问的静态目录，例如 `/vendor/halo-compress/`。目录里需要同时有 `halo-compress.mjs`、`codecs/`、`halo-compress-core/` 和 `heic-to.js`。Worker、WASM 和 HEIC 解码器都按这个目录解析，宿主页面和这些文件需要同源。打包结果里的 `README.md` 和 `example.html` 就是接入说明和可运行示例。
 
 ```js
-import { createCompressor } from '/vendor/qingya/qingya.mjs'
+import { createCompressor } from '/vendor/halo-compress/halo-compress.mjs'
 
 const compressor = createCompressor({
-  assetBase: '/vendor/qingya/',
+  assetBase: '/vendor/halo-compress/',
 })
 
 const result = await compressor.compress(file, {
@@ -71,6 +71,8 @@ compressor.dispose()
 
 也可以一次压多张：`await compressor.compressAll(files, { mode: 'level', level: 4 })`。参数、返回值、取消和尺寸选项见 [docs/sdk.md](docs/sdk.md)。
 
+也可以按 npm 包接入。包名是 `@postbiancheng/halo-compress`。安装后运行 `npx halo-compress-copy-assets public/halo-compress`，再 `import { createCompressor } from '@postbiancheng/halo-compress'`，并传入 `assetBase: '/halo-compress/'`。根目录保持私有，发布的是 `dist-sdk/`。
+
 ## 测试
 
 ```bash
@@ -79,7 +81,7 @@ npm run core:test
 npm run test:e2e
 ```
 
-GitHub Actions 会跑 Rust 测试、JavaScript 测试、生产构建、SDK 构建和端到端测试，并核对提交的 `public/qingya-core/`。
+GitHub Actions 会跑 Rust 测试、JavaScript 测试、生产构建、SDK 构建和端到端测试，并核对提交的 `public/halo-compress-core/`。
 
 ## 文档
 

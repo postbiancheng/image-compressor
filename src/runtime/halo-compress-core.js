@@ -1,8 +1,8 @@
-import { resolveQingyaWasmUrl } from './qingya-url.mjs'
+import { resolveHaloCompressWasmUrl } from './halo-compress-url.mjs'
 
 const wasmModuleUrl = () => {
   const page = typeof window !== 'undefined' ? window.location.href : 'http://localhost/'
-  return resolveQingyaWasmUrl(page)
+  return resolveHaloCompressWasmUrl(page)
 }
 
 let modulePromise = null
@@ -38,7 +38,7 @@ function plainAnalysis(view) {
   }
 }
 
-/** Run a function with the loaded qingya-core module. */
+/** Run a function with the loaded halo-compress-core module. */
 async function withModule(run) {
   const mod = await loadModule()
   return run(mod)

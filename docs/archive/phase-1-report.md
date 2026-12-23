@@ -18,8 +18,8 @@
 ## 本次交付
 
 - `rust-core/`：抽样 RGBA 分析，7 个 Rust 测试通过。
-- `public/qingya-core/qingya_core_bg.wasm`：43 KB。配套 JS 约 12 KB。
-- `src/qingya-features.js`：五个开关默认 `false`。
+- `public/halo-compress-core/halo_compress_core_bg.wasm`：43 KB。配套 JS 约 12 KB。
+- `src/halo-compress-features.js`：五个开关默认 `false`。
 - 现有编码 Worker 增加 `kind: 'analyze'`。开关关闭时压缩不会发这个消息。
 - 分析失败只记录回退，不改变编码。
 

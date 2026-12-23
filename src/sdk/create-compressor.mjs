@@ -5,7 +5,7 @@ import { isGif, isHeic } from '../runtime/file-intake.mjs'
 import { GIF_KEPT_NOTICE } from '../compress/gif-frames.mjs'
 import { canvasBlob, decodeEncoded, paintFrame, paletteError, readBitmap } from '../runtime/image-decode.mjs'
 import { nameFor } from '../compress/output-policy.mjs'
-import { rustFeatures } from '../compress/qingya-features.mjs'
+import { rustFeatures } from '../compress/halo-compress-features.mjs'
 import { createReadSettings, targetOutputOf } from './settings.mjs'
 
 const noopFrame = async () => {}
@@ -17,12 +17,12 @@ function defaultPaintFrame() {
 
 function resultName(file, options, blob) {
   if (options.keepGifOriginal && isGif(file)) return nameFor(file, 'gif')
-  if (blob?.qingyaNotice === GIF_KEPT_NOTICE) return nameFor(file, 'gif')
+  if (blob?.haloNotice === GIF_KEPT_NOTICE) return nameFor(file, 'gif')
   return nameFor(file, targetOutputOf(file, options))
 }
 
 /**
- * Framework-agnostic compressor. Host pages must serve codecs/, qingya-core/,
+ * Framework-agnostic compressor. Host pages must serve codecs/, halo-compress-core/,
  * and optionally heic-to.js from assetBase.
  */
 export function createCompressor(config = {}) {
@@ -74,8 +74,8 @@ export function createCompressor(config = {}) {
       name: resultName(file, settings, blob),
       originalSize: file.size,
       size: blob.size,
-      keptOriginal: blob === file || blob?.qingyaNotice === GIF_KEPT_NOTICE,
-      notice: blob?.qingyaNotice || '',
+      keptOriginal: blob === file || blob?.haloNotice === GIF_KEPT_NOTICE,
+      notice: blob?.haloNotice || '',
     }
   }
 

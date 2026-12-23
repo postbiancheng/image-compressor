@@ -54,7 +54,7 @@ test('mjs and wasm MIME types are set in nginx.conf and ignore mime.types', () =
 
 test('codec and core directories 404 when a file is missing', () => {
   assertStatic('/codecs/')
-  assertStatic('/qingya-core/')
+  assertStatic('/halo-compress-core/')
   assertStatic('/assets/')
   const spa = block('/')
   assert.match(spa, /try_files\s+\$uri\s+\$uri\/\s+\/index\.html\s*;/)

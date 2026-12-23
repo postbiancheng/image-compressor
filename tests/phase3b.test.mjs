@@ -98,9 +98,9 @@ test('advice does not change the encoded bytes', async () => {
     return { format: 'jpeg', quality: 80 }
   })
   assert.equal(calls, 0)
-  assert.equal(skipped.qingyaAdvice, undefined)
+  assert.equal(skipped.haloAdvice, undefined)
   assert.deepEqual(skipped.bytes, before)
   const attached = await attachAdvice(true, encoded, async () => ({ format: 'jpeg', quality: 80 }))
   assert.deepEqual(attached.bytes, before)
-  assert.deepEqual(attached.qingyaAdvice, { format: 'jpeg', quality: 80 })
+  assert.deepEqual(attached.haloAdvice, { format: 'jpeg', quality: 80 })
 })

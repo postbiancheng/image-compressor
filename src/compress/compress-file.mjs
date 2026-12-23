@@ -21,7 +21,7 @@ import { MAX_SVG_BYTES, svgTooLarge } from './svg-limit.mjs'
 import { searchWebpCandidates } from './webp-smart.mjs'
 
 /**
- * Compress one file. Browser I/O and the qingya-core bindings are injected so
+ * Compress one file. Browser I/O and the halo-compress-core bindings are injected so
  * the branch order can be tested without WASM or a canvas.
  */
 function throwIfCancelled(signal) {
@@ -49,7 +49,7 @@ export async function compressFile(file, report, readSettings, io) {
     report?.('保留原 GIF', 0.8)
     await io.paintFrame()
     const blob = typeof file.slice === 'function' ? file.slice(0, file.size, 'image/gif') : file
-    blob.qingyaNotice = GIF_KEPT_NOTICE
+    blob.haloNotice = GIF_KEPT_NOTICE
     return blob
   }
   report?.('正在读取图片', 0.12)
@@ -423,7 +423,7 @@ export async function compressFile(file, report, readSettings, io) {
   }
   throwIfCancelled(io.signal)
   const output = keepIfLarger(result)
-  if (result?.qingyaAdvice) output.qingyaAdvice = result.qingyaAdvice
-  if (smartNotice && output) output.qingyaNotice = smartNotice
+  if (result?.haloAdvice) output.haloAdvice = result.haloAdvice
+  if (smartNotice && output) output.haloNotice = smartNotice
   return output
 }

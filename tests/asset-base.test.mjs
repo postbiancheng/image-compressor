@@ -6,28 +6,28 @@ import { codecModuleUrl, encoderWorkerUrl, pngcrushAssetUrls } from '../src/runt
 
 test('asset base defaults to the page folder and keeps a trailing slash', () => {
   assert.equal(
-    resolveAssetBase('', 'https://example.com/tools/qingya/index.html'),
-    'https://example.com/tools/qingya/',
+    resolveAssetBase('', 'https://example.com/tools/halo-compress/index.html'),
+    'https://example.com/tools/halo-compress/',
   )
   assert.equal(
-    resolveAssetBase('/vendor/qingya', 'https://app.example.com/editor/'),
-    'https://app.example.com/vendor/qingya/',
+    resolveAssetBase('/vendor/halo-compress', 'https://app.example.com/editor/'),
+    'https://app.example.com/vendor/halo-compress/',
   )
   assert.equal(
-    resolveAssetBase('https://cdn.example.com/qingya', 'https://app.example.com/'),
-    'https://cdn.example.com/qingya/',
+    resolveAssetBase('https://cdn.example.com/halo-compress', 'https://app.example.com/'),
+    'https://cdn.example.com/halo-compress/',
   )
 })
 
 test('codec workers and the HEIC decoder resolve from the asset folder', () => {
-  const base = resolveAssetBase('/vendor/qingya', 'https://app.example.com/page')
-  assert.equal(assetUrl(base, 'codecs/encoder-worker.js'), 'https://app.example.com/vendor/qingya/codecs/encoder-worker.js')
-  assert.equal(encoderWorkerUrl(base), 'https://app.example.com/vendor/qingya/codecs/encoder-worker.js')
-  assert.equal(codecModuleUrl('mozjpeg', base), 'https://app.example.com/vendor/qingya/codecs/mozjpeg/mozjpeg_enc.js')
-  assert.equal(pngcrushAssetUrls(base).binary, 'https://app.example.com/vendor/qingya/codecs/pngcrush/pngcrush.wasm')
-  assert.equal(heicDecoderUrl(base), 'https://app.example.com/vendor/qingya/heic-to.js')
+  const base = resolveAssetBase('/vendor/halo-compress', 'https://app.example.com/page')
+  assert.equal(assetUrl(base, 'codecs/encoder-worker.js'), 'https://app.example.com/vendor/halo-compress/codecs/encoder-worker.js')
+  assert.equal(encoderWorkerUrl(base), 'https://app.example.com/vendor/halo-compress/codecs/encoder-worker.js')
+  assert.equal(codecModuleUrl('mozjpeg', base), 'https://app.example.com/vendor/halo-compress/codecs/mozjpeg/mozjpeg_enc.js')
+  assert.equal(pngcrushAssetUrls(base).binary, 'https://app.example.com/vendor/halo-compress/codecs/pngcrush/pngcrush.wasm')
+  assert.equal(heicDecoderUrl(base), 'https://app.example.com/vendor/halo-compress/heic-to.js')
 })
 
 test('a relative asset base without a page address is rejected', () => {
-  assert.throws(() => resolveAssetBase('./qingya'), /页面地址/)
+  assert.throws(() => resolveAssetBase('./halo-compress'), /页面地址/)
 })

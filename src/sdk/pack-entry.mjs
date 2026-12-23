@@ -14,7 +14,7 @@ function packagedAssetBase() {
   return cut >= 0 ? href.slice(0, cut + 1) : href
 }
 
-/** Packaged build: codecs sit next to qingya.mjs unless the host passes assetBase. */
+/** Packaged build: codecs sit next to halo-compress.mjs unless the host passes assetBase. */
 export function createCompressor(options = {}) {
   return create({
     ...options,
